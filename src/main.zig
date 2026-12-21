@@ -76,6 +76,9 @@ test {
     _ = @import("engine/audio_args.zig");
     _ = @import("engine/audio_monitor.zig");
     _ = @import("engine/zmq.zig");
+    _ = @import("chat/commands.zig");
+    _ = @import("chat/moderation.zig");
+    _ = @import("accounts/twitch_mod.zig");
     _ = @import("engine/volume_control.zig");
     _ = @import("config/geometry.zig");
     _ = @import("config/profile.zig");

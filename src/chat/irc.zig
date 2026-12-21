@@ -96,7 +96,19 @@ pub fn message(l: Line, name_buf: []u8, arena: std.mem.Allocator) ?model.Message
         .color = model.parseColor(l.tag("color") orelse ""),
         .emotes = em,
         .badges = emotes.twitchBadges(arena, l.tag("badges") orelse "") catch &.{},
+        .id = l.tag("id") orelse "",
+        .login = l.nick,
     };
+}
+
+/// What a CLEARCHAT (a ban, a timeout, the chat cleared) or CLEARMSG
+/// (one message) deletes; null for other lines.
+pub fn deleted(l: Line) ?model.Deleted {
+    if (std.mem.eql(u8, l.command, "CLEARCHAT"))
+        return if (l.trailing.len > 0) .{ .login = std.mem.trim(u8, l.trailing, " \r\n") } else .all;
+    if (std.mem.eql(u8, l.command, "CLEARMSG"))
+        return .{ .id = l.tag("target-msg-id") orelse return null };
+    return null;
 }
 
 // ---------- The connection ----------
@@ -187,7 +199,9 @@ pub const Irc = struct {
             try c.writer().flush();
             if (c.tls_client != null) try c.sw.interface.flush();
         }
-        i.chat.push(.{ .source = .twitch, .author = i.cfg.nick, .text = clean, .own = true });
+        // An action shows as its text, as others see it.
+        const shown = if (std.mem.startsWith(u8, clean, "/me ")) clean[4..] else clean;
+        i.chat.push(.{ .source = .twitch, .author = i.cfg.nick, .text = shown, .own = true, .login = i.cfg.nick });
     }
 
     fn run(i: *Irc) void {
@@ -285,6 +299,8 @@ pub const Irc = struct {
                 return error.LoginFailed;
             } else if (std.mem.eql(u8, l.command, "RECONNECT")) {
                 return;
+            } else if (deleted(l)) |d| {
+                i.chat.markDeleted(.twitch, d);
             } else if (message(l, &name_buf, line_arena.allocator())) |m| {
                 i.chat.push(m);
             }
@@ -380,4 +396,29 @@ test "reads and sends through a fake server" {
     irc.stop();
     try peer.await(io);
     try std.testing.expectEqualStrings("PONG :tmi\r\nPRIVMSG #ada :hello chat\r\n", got[0..got_len]);
+}
+
+test "bans, timeouts and deleted messages mark the chat" {
+    const gpa = std.testing.allocator;
+    var chat: model.Chat = .init(gpa, std.testing.io);
+    defer chat.deinit();
+    var buf: [64]u8 = undefined;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const lines = [_][]const u8{
+        "@id=m1;display-name=Troll :troll!troll@troll PRIVMSG #ada :spam",
+        "@id=m2 :bob!bob@bob PRIVMSG #ada :hi",
+        "@id=m3 :bob!bob@bob PRIVMSG #ada :again",
+    };
+    for (lines) |raw| chat.push(message(parse(raw), &buf, arena.allocator()).?);
+    try std.testing.expectEqualDeep(model.Deleted{ .login = "troll" }, deleted(parse("@room-id=1;ban-duration=60 :tmi.twitch.tv CLEARCHAT #ada :troll\r\n")).?);
+    try std.testing.expectEqualDeep(model.Deleted.all, deleted(parse(":tmi.twitch.tv CLEARCHAT #ada")).?);
+    try std.testing.expect(deleted(parse(lines[0])) == null);
+
+    chat.markDeleted(.twitch, deleted(parse("@room-id=1 :tmi.twitch.tv CLEARCHAT #ada :TROLL")).?);
+    chat.markDeleted(.twitch, deleted(parse("@login=bob;target-msg-id=m3 :tmi.twitch.tv CLEARMSG #ada :again")).?);
+    const got = try chat.latest(arena.allocator(), 10);
+    try std.testing.expectEqualStrings("m1", got[0].id);
+    try std.testing.expectEqualStrings("troll", got[0].login);
+    try std.testing.expectEqualDeep([_]bool{ true, false, true }, [_]bool{ got[0].deleted, got[1].deleted, got[2].deleted });
 }

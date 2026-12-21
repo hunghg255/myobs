@@ -97,6 +97,8 @@ pub const App = struct {
     // Accounts and chat.
     live_tab: usize = 0,
     chat_input: ui.TextBuffer = .{},
+    /// The menu of a chat message: delete, timeout, ban.
+    chat_menu: ui.Menu = .{},
     tw_client: ui.TextBuffer = .{},
     tw_channel: ui.TextBuffer = .{},
     tw_title: ui.TextBuffer = .{},
@@ -156,6 +158,12 @@ pub const App = struct {
         const s = a.cfg().accounts.twitch_client_id;
         if (s.len > 0) return s;
         return twitch.clientId("", a.env orelse return null);
+    }
+
+    /// The signed-in Twitch account, for the chat's moderation commands.
+    pub fn twitchAuth(a: *App) ?@import("chat/moderation.zig").Auth {
+        if (!a.accounts.signedIn(.twitch)) return null;
+        return .{ .ep = a.accounts.twitch_ep, .client_id = a.twitchClientId() orelse return null, .tokens = &a.accounts.twitch.tokens };
     }
 
     pub fn youtubeCredentials(a: *App) ?youtube.Credentials {

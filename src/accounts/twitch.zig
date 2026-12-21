@@ -11,7 +11,12 @@ pub const Endpoints = struct {
     helix: []const u8 = "https://api.twitch.tv/helix",
 };
 
-pub const scopes = "channel:read:stream_key channel:manage:broadcast chat:read chat:edit";
+/// The stream key, title and category, the chat, and the chat's
+/// moderation commands (Twitch moved them from IRC to Helix).
+pub const scopes = "channel:read:stream_key channel:manage:broadcast chat:read chat:edit " ++
+    "moderator:manage:banned_users moderator:manage:chat_messages moderator:manage:chat_settings " ++
+    "moderator:manage:announcements moderator:manage:shoutouts channel:manage:raids " ++
+    "channel:manage:moderators channel:manage:vips channel:edit:commercial";
 
 /// The app's client id: Settings first, then `MYOBS_TWITCH_CLIENT_ID`.
 pub fn clientId(setting: []const u8, env: *const std.process.Environ.Map) ?[]const u8 {
@@ -111,7 +116,7 @@ pub const Api = struct {
     // ---------- Helix ----------
 
     /// A Helix call with the access token, renewed once on a 401.
-    fn helix(api: Api, method: std.http.Method, path: []const u8, body: http.Body) !?std.json.Value {
+    pub fn helix(api: Api, method: std.http.Method, path: []const u8, body: http.Body) !?std.json.Value {
         const store = api.tokens orelse return error.NeedsLogin;
         const u = try api.url(api.ep.helix, path);
         var snap = try store.snapshot(api.arena);
@@ -203,7 +208,7 @@ pub const Api = struct {
         return std.mem.concat(api.arena, u8, &.{ base, path });
     }
 
-    fn query(api: Api, prefix: []const u8, value: []const u8) ![]const u8 {
+    pub fn query(api: Api, prefix: []const u8, value: []const u8) ![]const u8 {
         var out: std.Io.Writer.Allocating = .init(api.arena);
         try out.writer.writeAll(prefix);
         try http.encode(&out.writer, value);

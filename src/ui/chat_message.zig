@@ -9,6 +9,8 @@ const ui = myzig.ui;
 const ic = @import("icons.zig");
 const model = @import("../chat/model.zig");
 const Hub = @import("../chat/hub.zig").Hub;
+const Command = @import("../chat/commands.zig").Command;
+const L = @import("../i18n.zig").L;
 
 /// The text's width in the side panel (its width less paddings).
 pub const body_width: f32 = 290;
@@ -16,15 +18,34 @@ pub const body_width: f32 = 290;
 pub const emote_size: f32 = 24;
 const text_style: ui.TextStyle = .{ .size = 12 };
 
-pub fn view(hub: *Hub, c: *ui.Context, m: model.Message) void {
+/// Draws `m`; returns what its menu (Twitch messages from others, while
+/// one can moderate) asks to run.
+pub fn view(hub: *Hub, c: *ui.Context, m: model.Message, menu: ?*ui.Menu) ?Command {
     const th = c.theme;
     if (m.author.len == 0) {
-        ui.text(c, m.text, .{ .size = 11, .color = th.muted, .wrap = true });
-        return;
+        ui.text(c, m.text, .{ .size = 11, .color = if (m.alert) th.danger else th.muted, .wrap = true });
+        return null;
     }
     const paid = m.amount.len > 0;
-    ui.column(c, .{ .width = .fill, .gap = 2, .padding = if (paid) .all(8) else .xy(0, 1), .radius = 8, .background = if (paid) th.warning.alpha(0.16) else null });
-    defer ui.end(c);
+    c.keyed(.{ m.source, m.id, m.author, m.text.ptr });
+    const box = c.open(.{ .width = .fill, .gap = 2, .padding = if (paid) .all(8) else .xy(0, 1), .radius = 8, .background = if (paid) th.warning.alpha(0.16) else null }, null);
+    content(hub, c, m);
+    c.end();
+    const mm = menu orelse return null;
+    if (m.source != .twitch or m.own or m.login.len == 0 or m.deleted) return null;
+    const p = ui.contextMenu(c, mm, c.interact(box, .{})) orelse return null;
+    defer p.end();
+    var out: ?Command = null;
+    if (m.id.len > 0 and p.item(L.text(.chatMenuDelete), .{ .icon = ic.n("trash-2") })) out = .{ .delete = m.id };
+    if (p.item(L.text(.chatMenuTimeout), .{ .icon = ic.n("clock") })) out = .{ .timeout = .{ .user = m.login, .seconds = 600, .reason = "" } };
+    p.separator();
+    if (p.item(L.t(c, .chatMenuBan, .{ .who = m.author }), .{ .icon = ic.n("ban") })) out = .{ .ban = .{ .user = m.login, .reason = "" } };
+    return out;
+}
+
+fn content(hub: *Hub, c: *ui.Context, m: model.Message) void {
+    const th = c.theme;
+    const paid = m.amount.len > 0;
     ui.row(c, .{ .gap = 4, .align_items = .center });
     const brand: ui.Color = switch (m.source) {
         .twitch => .hex(0x9146FF),
@@ -37,6 +58,7 @@ pub fn view(hub: *Hub, c: *ui.Context, m: model.Message) void {
     ui.text(c, m.author, .{ .size = 12, .weight = .semibold, .color = name_color });
     if (paid) ui.badge(c, m.amount, th.warning);
     ui.end(c);
+    if (m.deleted) return ui.text(c, L.text(.chatDeleted), .{ .size = 12, .color = th.muted, .italic = true });
     if (m.text.len == 0) return;
     if (m.emotes.len == 0) return ui.text(c, m.text, .{ .size = 12, .wrap = true });
     body(hub, c, m);

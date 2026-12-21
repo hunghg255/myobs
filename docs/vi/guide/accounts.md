@@ -88,3 +88,41 @@ hiện dạng tĩnh.
 | vàng | đang kết nối |
 | xanh | đã kết nối |
 | đỏ | lỗi: đăng nhập lại |
+
+## Kiểm duyệt
+
+Gõ `/` trong ô soạn để xem các lệnh. Nhấn **Tab** hoặc bấm vào một lệnh để
+điền nó. Lệnh chỉ dùng cho Twitch. Lệnh cần chat đã kết nối và đã đăng
+nhập Twitch.
+
+- Bạn thao tác với tư cách người đã đăng nhập, trên kênh đang đọc chat. Vì
+  vậy mod của kênh khác cũng dùng được ở kênh đó.
+- Raid, VIP, mod, marker và quảng cáo chỉ dùng được trên kênh của bạn.
+- Chat báo việc đã làm, hoặc lý do Twitch từ chối, bằng chữ đỏ.
+
+| Lệnh | Tác dụng |
+|---|---|
+| `/me <message>` | Gửi tin nhắn dạng hành động |
+| `/announce <message>` | Đăng thông báo nổi bật |
+| `/ban <user> [reason]`, `/unban <user>` | Cấm hoặc bỏ cấm |
+| `/timeout <user> [seconds] [reason]`, `/untimeout <user>` | Tạm cấm (mặc định 600 giây), hoặc bỏ tạm cấm |
+| `/clear` | Xóa chat cho mọi người |
+| `/slow [seconds]`, `/slowoff` | Chế độ chậm (mặc định 30 giây, từ 3 đến 120) |
+| `/followers [minutes]`, `/followersoff` | Chỉ người theo dõi |
+| `/subscribers`, `/subscribersoff` | Chỉ người đăng ký |
+| `/emoteonly`, `/emoteonlyoff` | Chỉ emote |
+| `/uniquechat`, `/uniquechatoff` | Chặn tin nhắn lặp lại |
+| `/shoutout <channel>` | Giới thiệu một kênh |
+| `/raid <channel>`, `/unraid` | Bắt đầu hoặc hủy raid |
+| `/mod <user>`, `/unmod <user>` | Cho hoặc bỏ quyền mod |
+| `/vip <user>`, `/unvip <user>` | Cho hoặc bỏ VIP |
+| `/marker [description]` | Đánh dấu thời điểm này của buổi live |
+| `/commercial [30-180]` | Chạy quảng cáo |
+
+Chuột phải vào một tin Twitch để có **Xóa tin nhắn**, **Tạm cấm 10 phút**
+và **Cấm**. Khi mod xóa tin, do cấm, tạm cấm, `/clear` hay xóa từng tin,
+tin đó hiện là *Tin nhắn đã bị xóa*.
+
+Các lệnh này cần nhiều quyền Twitch hơn lúc đăng nhập trước đây. Nếu bạn
+đã đăng nhập từ trước, chat sẽ nhắc bạn đăng xuất rồi đăng nhập lại trong
+**Cài đặt → Tài khoản**.

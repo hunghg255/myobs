@@ -56,7 +56,8 @@ pub const Client = struct {
             n_extra = 1;
         }
         const payload: ?[]const u8 = switch (o.body) {
-            .none => null,
+            // POST and PUT must carry a body, if an empty one (Helix's raids).
+            .none => if (o.method.requestHasBody()) "" else null,
             .form, .json => |b| b,
         };
         const res = try c.http.fetch(.{

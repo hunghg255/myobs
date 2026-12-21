@@ -49,7 +49,8 @@ Done means ported and tested; todo means not started.
 | `engine/enhanced.rs` (Twitch Enhanced Broadcasting) | | todo |
 | `oauth.rs` | `accounts/oauth.zig` | done: one renewal per token generation |
 | `twitch/api.rs` (device flow, Helix) | `accounts/twitch.zig`, `jobs.zig` | sign-in, stream key, title and category, badge pictures; moderation commands and raids: todo |
-| `twitch/chat.rs` (IRC) | `chat/irc.zig` | read (anonymous or signed in), send, reconnect, emotes and badges (`chat/emotes.zig`, `pictures.zig`, `badges.zig`); animated emotes and 7TV/BTTV: todo |
+| `twitch/chat.rs` (IRC) | `chat/irc.zig` | read (anonymous or signed in), send, reconnect, emotes and badges (`chat/emotes.zig`, `pictures.zig`, `badges.zig`), deleted messages (CLEARCHAT, CLEARMSG); animated emotes and 7TV/BTTV: todo |
+| `twitch/commands.rs`, `run_command` | `chat/commands.zig`, `accounts/twitch_mod.zig`, `chat/moderation.zig` | every command, suggestions with Tab, a message's menu (delete, timeout, ban); on the channel read, as its moderator |
 | `youtube/api.rs`, `pkce.rs` | `accounts/youtube.zig` | PKCE sign-in on 127.0.0.1, channel, stream key, live broadcast; viewer counts: todo |
 | `youtube/chat.rs` | `chat/youtube_chat.zig` | polling at YouTube's interval, Super Chats, YouTube's own emojis, author badges, send; quota budget and bans: todo |
 | `ui/accounts.rs`, `ui/chat.rs` | `ui/accounts_view.zig`, `ui/chat_view.zig`, `chat/hub.zig` | Settings → Accounts and the chat tab of the side panel |

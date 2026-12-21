@@ -89,3 +89,42 @@ Animated emotes are shown still.
 | yellow | connecting |
 | green | connected |
 | red | failed: sign in again |
+
+## Moderation
+
+Type `/` in the composer to see the commands. **Tab** or a click
+completes one. Commands work on Twitch only. They need the chat connected
+and Twitch signed in.
+
+- You act as the signed-in user, on the channel whose chat is read. So a
+  moderator of another channel can use them there.
+- Raids, VIPs, moderators, markers and commercials work only on your own
+  channel.
+- The chat says what was done, or why Twitch refused, in red.
+
+| Command | What it does |
+|---|---|
+| `/me <message>` | Sends the message as an action |
+| `/announce <message>` | Highlights an announcement |
+| `/ban <user> [reason]`, `/unban <user>` | Bans or unbans |
+| `/timeout <user> [seconds] [reason]`, `/untimeout <user>` | Times out (600 s by default), or lifts it |
+| `/clear` | Clears the chat for everyone |
+| `/slow [seconds]`, `/slowoff` | Slow mode (30 s by default, 3 to 120) |
+| `/followers [minutes]`, `/followersoff` | Followers only |
+| `/subscribers`, `/subscribersoff` | Subscribers only |
+| `/emoteonly`, `/emoteonlyoff` | Emotes only |
+| `/uniquechat`, `/uniquechatoff` | Blocks repeated messages |
+| `/shoutout <channel>` | Gives a shoutout |
+| `/raid <channel>`, `/unraid` | Starts or cancels a raid |
+| `/mod <user>`, `/unmod <user>` | Gives or takes moderator |
+| `/vip <user>`, `/unvip <user>` | Gives or takes VIP |
+| `/marker [description]` | Marks this moment of the stream |
+| `/commercial [30-180]` | Runs a commercial break |
+
+Right-click a Twitch message for **Delete message**, **Timeout for 10
+minutes** and **Ban**. When a moderator deletes messages, by a ban, a
+timeout, `/clear` or one by one, they show as *Message deleted*.
+
+These commands need more Twitch permissions than signing in used to ask.
+If you signed in before, the chat asks you to sign out and in again in
+**Settings → Accounts**.

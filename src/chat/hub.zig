@@ -10,6 +10,9 @@ const Accounts = @import("../accounts/accounts.zig").Accounts;
 const youtube = @import("../accounts/youtube.zig");
 const Pictures = @import("pictures.zig").Pictures;
 const Badges = @import("badges.zig").Badges;
+const commands = @import("commands.zig");
+const moderation = @import("moderation.zig");
+const L = @import("../i18n.zig").L;
 
 pub const Hub = struct {
     gpa: std.mem.Allocator,
@@ -22,13 +25,16 @@ pub const Hub = struct {
     irc: ?*Irc = null,
     yt: ?*Poller = null,
     sending: std.atomic.Value(u32) = .init(0),
+    /// Moderation commands out on Helix.
+    mod: moderation.Runner,
 
     pub fn init(gpa: std.mem.Allocator, io: Io) Hub {
-        return .{ .gpa = gpa, .io = io, .chat = .init(gpa, io), .pictures = .init(gpa, io), .badges = .init(gpa, io) };
+        return .{ .gpa = gpa, .io = io, .chat = .init(gpa, io), .pictures = .init(gpa, io), .badges = .init(gpa, io), .mod = .{ .gpa = gpa, .io = io } };
     }
 
     pub fn deinit(h: *Hub) void {
         h.disconnect();
+        h.mod.deinit();
         while (h.sending.load(.acquire) > 0) Io.sleep(h.io, .fromMilliseconds(20), .awake) catch {};
         h.badges.deinit();
         h.pictures.deinit();
@@ -74,11 +80,68 @@ pub const Hub = struct {
         h.yt = null;
     }
 
-    /// Sends `text` to Twitch now and to YouTube from a thread. Returns
-    /// false when no chat can take it.
-    pub fn send(h: *Hub, text: []const u8) bool {
+    /// Runs a `/command` (on Twitch), or sends `text` to Twitch now and to
+    /// YouTube from a thread. `auth` is the signed-in Twitch account, for
+    /// commands. Returns false to keep the text: nothing could take it, or
+    /// the command needs fixing (the chat says why).
+    pub fn send(h: *Hub, text: []const u8, auth: ?moderation.Auth) bool {
         const clean = std.mem.trim(u8, text, " \r\n\t");
         if (clean.len == 0) return false;
+        switch (commands.parse(clean)) {
+            .text => return h.sendText(clean),
+            .command => |cmd| {
+                const irc = h.irc orelse return h.alert(L.text(.cmdNeedsTwitch));
+                // `/me` stays on IRC; Twitch shows it as an action.
+                if (cmd == .me) return if (irc.canSend()) h.sendText(clean) else h.alert(L.text(.cmdNeedsTwitch));
+                const au = auth orelse return h.alert(L.text(.cmdNeedsTwitch));
+                const name = clean[1 .. std.mem.indexOfAny(u8, clean, " \t") orelse clean.len];
+                h.mod.start(&h.chat, .{ .auth = au, .channel = irc.cfg.channel }, cmd, name);
+                return true;
+            },
+            .usage => |n| {
+                var buf: [64]u8 = undefined;
+                const args = commands.args(n);
+                const usage = std.fmt.bufPrint(&buf, "/{t}{s}{s}", .{ n, if (args.len > 0) " " else "", args }) catch "";
+                return h.alertFmt(.cmdUsage, .{ .usage = usage });
+            },
+            .range => |r| {
+                var lo: [12]u8 = undefined;
+                var hi: [12]u8 = undefined;
+                const args = .{ .lo = std.fmt.bufPrint(&lo, "{d}", .{r.lo}) catch "", .hi = std.fmt.bufPrint(&hi, "{d}", .{r.hi}) catch "" };
+                return switch (r.unit) {
+                    .seconds => h.alertFmt(.cmdSeconds, args),
+                    .minutes => h.alertFmt(.cmdMinutes, args),
+                    .duration => h.alertFmt(.cmdDuration, args),
+                };
+            },
+            .unknown => |name| return h.alertFmt(.cmdUnknown, .{ .name = name }),
+        }
+    }
+
+    /// Runs `cmd` from a message's menu (delete, timeout, ban).
+    pub fn moderate(h: *Hub, cmd: commands.Command, auth: ?moderation.Auth) void {
+        const irc = h.irc orelse {
+            _ = h.alert(L.text(.cmdNeedsTwitch));
+            return;
+        };
+        const au = auth orelse {
+            _ = h.alert(L.text(.cmdNeedsTwitch));
+            return;
+        };
+        h.mod.start(&h.chat, .{ .auth = au, .channel = irc.cfg.channel }, cmd, @tagName(cmd));
+    }
+
+    fn alert(h: *Hub, text: []const u8) bool {
+        moderation.alert(&h.chat, text);
+        return false;
+    }
+
+    fn alertFmt(h: *Hub, comptime key: L.Key, args: anytype) bool {
+        var buf: [256]u8 = undefined;
+        return h.alert(L.bufPrintIn(&buf, @import("myzig").i18n.locale(), key, args) catch @tagName(key));
+    }
+
+    fn sendText(h: *Hub, clean: []const u8) bool {
         var any = false;
         if (h.irc) |i| if (i.canSend()) {
             i.send(clean) catch |e| h.chat.notice(.twitch, @errorName(e));

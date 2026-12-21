@@ -37,6 +37,24 @@ pub const Message = struct {
     /// Sorted, not overlapping.
     emotes: []const Emote = &.{},
     badges: []const Badge = &.{},
+    /// The platform's id for the message (Twitch's `id` tag), to delete it.
+    id: []const u8 = "",
+    /// The author's login, which moderation commands take.
+    login: []const u8 = "",
+    /// Deleted by a moderator: shown as such.
+    deleted: bool = false,
+    /// A notice that something failed: drawn in the danger color.
+    alert: bool = false,
+};
+
+/// Which messages a moderator's action deletes.
+pub const Deleted = union(enum) {
+    /// The chat was cleared.
+    all,
+    /// A user's messages (ban, timeout).
+    login: []const u8,
+    /// One message.
+    id: []const u8,
 };
 
 pub const capacity = 300;
@@ -86,6 +104,22 @@ pub const Chat = struct {
         _ = c.version.fetchAdd(1, .release);
     }
 
+    /// Marks `source`'s messages that `which` names as deleted.
+    pub fn markDeleted(c: *Chat, source: Source, which: Deleted) void {
+        c.mutex.lockUncancelable(c.io);
+        defer c.mutex.unlock(c.io);
+        for (0..c.len) |i| {
+            const m = &c.ring[(c.head + i) % capacity].msg;
+            if (m.source != source or m.author.len == 0) continue;
+            m.deleted = m.deleted or switch (which) {
+                .all => true,
+                .login => |l| std.ascii.eqlIgnoreCase(m.login, l),
+                .id => |id| std.mem.eql(u8, m.id, id),
+            };
+        }
+        _ = c.version.fetchAdd(1, .release);
+    }
+
     /// A notice from myobs itself ("Connected to #ada").
     pub fn notice(c: *Chat, source: Source, text: []const u8) void {
         c.push(.{ .source = source, .author = "", .text = text });
@@ -123,7 +157,7 @@ fn dupe(a: std.mem.Allocator, m: Message) !Owned {
     const e_bytes = m.emotes.len * @sizeOf(Emote);
     const b_at = std.mem.alignForward(usize, e_bytes, @alignOf(Badge));
     var at = b_at + m.badges.len * @sizeOf(Badge);
-    var len = at + m.author.len + m.text.len + m.amount.len;
+    var len = at + m.author.len + m.text.len + m.amount.len + m.id.len + m.login.len;
     for (m.emotes) |e| len += e.url.len;
     for (m.badges) |b| len += b.id.len;
     const buf = try a.alignedAlloc(u8, .fromByteUnits(@alignOf(Emote)), len);
@@ -133,6 +167,8 @@ fn dupe(a: std.mem.Allocator, m: Message) !Owned {
     o.author = put(buf, &at, m.author);
     o.text = put(buf, &at, m.text);
     o.amount = put(buf, &at, m.amount);
+    o.id = put(buf, &at, m.id);
+    o.login = put(buf, &at, m.login);
     for (m.emotes, emotes) |e, *d| d.* = .{ .start = e.start, .end = e.end, .url = put(buf, &at, e.url) };
     for (m.badges, badges) |b, *d| d.* = .{ .kind = b.kind, .id = put(buf, &at, b.id) };
     o.emotes = emotes;
