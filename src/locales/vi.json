@@ -144,5 +144,6 @@
   "chatReadOnly": "Chỉ đọc: đăng nhập để gửi",
   "twitchChannel": "Kênh Twitch để đọc chat",
   "chatOnLive": "Tự kết nối chat khi lên live",
-  "destinationsTab": "Điểm phát"
+  "destinationsTab": "Điểm phát",
+  "audioNextLive": "Thay đổi âm lượng áp dụng từ lần live hoặc ghi hình sau."
 }

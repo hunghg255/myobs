@@ -48,3 +48,25 @@ trong Settings → Output.
 Âm thanh là AAC 48 kHz. Trên Linux, micro và âm thanh hệ thống lấy từ
 PulseAudio (hoặc máy chủ Pulse của PipeWire). Trên Windows, micro được
 chọn theo tên DirectShow.
+
+## Đồng hồ âm thanh
+
+Panel **Âm thanh** có một đồng hồ cho micro và một cho âm thanh hệ thống.
+
+- Mỗi đồng hồ hiện mức đỉnh trong 50 ms gần nhất, rồi hạ xuống từ từ.
+- Nó đi theo thanh âm lượng và về không khi tắt tiếng.
+- Khi đang live, nó hiện đúng thứ đang phát: encoder giữ âm lượng lúc bắt
+  đầu, thay đổi áp dụng từ lần live hoặc ghi hình sau.
+- Thang đo từ −60 dB đến 0 dB:
+
+| Màu | Mức đỉnh |
+|---|---|
+| xanh | dưới −18 dB |
+| vàng | −18 dB đến −6 dB |
+| đỏ | trên −6 dB |
+
+ffmpeg đo âm thanh. Khi đang live hoặc ghi hình, encoder đo luôn thứ nó
+thu. Lúc khác, một ffmpeg nhỏ chạy chỉ để đo, và dừng trước khi lên live
+để encoder dùng được thiết bị.
+
+Nguồn đã tắt tiếng hoặc tắt hẳn thì không được thu, nên đồng hồ để trống.

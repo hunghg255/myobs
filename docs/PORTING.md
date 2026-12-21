@@ -34,7 +34,7 @@ Done means ported and tested; todo means not started.
 | `engine/rtmp.rs`: RTMPS | `engine/rtmp_net.zig` | done (system CA bundle) |
 | `engine/output.rs`: fan-out, reconnection | `engine/output.zig`, `session.zig` | done (a thread per destination, backoff, headers resent on reconnect) |
 | `ui/main_view.rs`: canvases, select, drag, resize | `ui/preview.zig`, `canvas_drag.zig` | done, with snapping (crop handles: todo) |
-| `ui/main_view.rs`: dock (scenes, sources, mixer, transition) | `ui/dock.zig` | done (meter levels need audio capture) |
+| `ui/main_view.rs`: dock (scenes, sources, mixer, transition) | `ui/dock.zig` | done |
 | `ui/live_panel.rs`: destinations | `ui/live_panel.zig` | done |
 | `ui/settings.rs` | `ui/settings.zig` | general, video, output done |
 | `ui/dialogs.rs`, `ui/about.rs` | `ui/dialogs.zig` | add source, rename, About done |
@@ -42,7 +42,7 @@ Done means ported and tested; todo means not started.
 | `engine/compositor.rs` (Metal → NV12) | `engine/compositor.zig` (CPU, RGBA) | done on the CPU; a GPU path: todo |
 | `engine/devices.rs`, `capture.rs` | `engine/capture.zig`, `ffmpeg.zig` | Linux: x11grab, v4l2; Windows: gdigrab, dshow; macOS: todo |
 | `engine/video_encoder.rs` (VideoToolbox) | `engine/ffmpeg.zig` | libx264, h264_vaapi (Linux), h264_mf (Windows); HEVC: todo |
-| `engine/audio.rs` (mixer, AAC) | `engine/ffmpeg.zig` | PulseAudio mic and system audio (Linux), DirectShow mic (Windows), mixed by ffmpeg; meters: todo |
+| `engine/audio.rs` (mixer, AAC) | `engine/ffmpeg.zig` | PulseAudio mic and system audio (Linux), DirectShow mic (Windows), mixed by ffmpeg; meters from ffmpeg's `astats` (`engine/levels.zig`, `audio_args.zig`, `audio_monitor.zig`); volume changes while live: todo |
 | `engine/recorder.rs` (MP4/FLV) | `engine/recorder.zig` | done: the stream's packets into fragmented MP4 or FLV; a separate recording quality: todo |
 | `engine/browser.rs` (offscreen WKWebView) | | todo |
 | `engine/segment.rs` (Vision background removal) | | todo |

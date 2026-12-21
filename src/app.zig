@@ -10,6 +10,8 @@ const Live = @import("engine/live.zig").Live;
 const DestState = @import("engine/session.zig").DestState;
 const Accounts = @import("accounts/accounts.zig").Accounts;
 const Hub = @import("chat/hub.zig").Hub;
+const Levels = @import("engine/levels.zig").Levels;
+const Monitor = @import("engine/audio_monitor.zig").Monitor;
 const twitch = @import("accounts/twitch.zig");
 const youtube = @import("accounts/youtube.zig");
 
@@ -43,6 +45,11 @@ pub const App = struct {
     /// Twitch and YouTube sign-ins, and the unified chat.
     accounts: Accounts,
     hub: Hub,
+    /// The audio meters: measured by the encoder while live, else by the
+    /// monitor; `meters` is what is drawn, easing down.
+    levels: Levels = .{},
+    monitor: Monitor,
+    meters: [2]f32 = .{ 0, 0 },
     /// For the client ids' fallbacks; null in tests.
     env: ?*const std.process.Environ.Map = null,
     /// The theme shown, easing to the one chosen.
@@ -99,10 +106,11 @@ pub const App = struct {
     duration_box: ui.SelectState = .{},
 
     pub fn init(gpa: std.mem.Allocator, io: std.Io) App {
-        return .{ .gpa = gpa, .io = io, .profile = .init(gpa), .live = .{ .gpa = gpa, .io = io }, .accounts = .init(gpa, io), .hub = .init(gpa, io) };
+        return .{ .gpa = gpa, .io = io, .profile = .init(gpa), .live = .{ .gpa = gpa, .io = io }, .accounts = .init(gpa, io), .hub = .init(gpa, io), .monitor = .init(gpa, io) };
     }
 
     pub fn deinit(a: *App) void {
+        a.monitor.deinit();
         a.hub.deinit();
         a.accounts.deinit();
         a.live.deinit();

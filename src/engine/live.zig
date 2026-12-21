@@ -25,6 +25,11 @@ pub const Live = struct {
     runs: [2]Run = .{ .{}, .{} },
     streaming: bool = false,
     recording: bool = false,
+    /// The meters: the main canvas's encoder measures the audio.
+    levels: ?*@import("levels.zig").Levels = null,
+    /// The audio settings the main encoder started with: its volumes and
+    /// mutes hold until it stops.
+    audio: t.AudioSettings = .{},
 
     pub fn deinit(l: *Live) void {
         for (&l.runs) |*r| stop(r);
@@ -44,9 +49,15 @@ pub const Live = struct {
         if (r.pipeline) |p| return p;
         const plan = try Plan.build(l.gpa, cfg, scene, canvas);
         defer plan.deinit(l.gpa);
-        const p = try Pipeline.start(l.gpa, l.io, Plan.settings(cfg, canvas), plan, .{ .ffmpeg = backend.ffmpeg_path, .fake = backend.fake_capture });
+        const p = try Pipeline.start(l.gpa, l.io, Plan.settings(cfg, canvas), plan, .{ .ffmpeg = backend.ffmpeg_path, .fake = backend.fake_capture, .levels = if (canvas == .main) l.levels else null });
+        if (canvas == .main) l.audio = cfg.audio;
         r.* = .{ .pipeline = p, .plan_hash = hashPlan(plan), .scene_id = if (scene) |sc| sc.id else 0 };
         return p;
+    }
+
+    /// Some encoder runs (it has the audio devices).
+    pub fn active(l: *const Live) bool {
+        return l.runs[0].pipeline != null or l.runs[1].pipeline != null;
     }
 
     /// Stops the pipelines nothing uses: the main one serves recording too.

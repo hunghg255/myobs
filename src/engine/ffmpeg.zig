@@ -194,6 +194,8 @@ pub fn captureArgs(a: *Args, os: Os, path: []const u8, kind: t.SourceKind, w: u3
     return true;
 }
 
+var unused_inputs: @import("audio_args.zig").Inputs = .{ .first = 1 };
+
 pub const EncoderPlan = struct {
     width: u32,
     height: u32,
@@ -203,6 +205,10 @@ pub const EncoderPlan = struct {
     os: Os,
     /// No live audio devices: silence (selftests, machines without them).
     silent: bool = false,
+    /// Test tones in place of the devices (fake captures).
+    tones: bool = false,
+    /// Set to the measured inputs, in the order of the meters' channels.
+    meter_channels: *@import("audio_args.zig").Inputs = &unused_inputs,
     /// /dev/dri/renderD128 exists (VA-API).
     vaapi: bool = false,
 };
@@ -219,36 +225,26 @@ pub fn encoderArgs(a: *Args, path: []const u8, p: EncoderPlan) !void {
     try a.fmt("{d}", .{p.fps});
     try a.add(&.{ "-i", "pipe:0" });
 
-    // Audio: each live input at its volume, mixed; silence without any.
-    var inputs: u32 = 0;
-    var filter: std.ArrayList(u8) = .empty;
-    const au = p.audio;
-    const want_mic = au.mic_enabled and !au.mic_muted and !p.silent;
-    const want_sys = au.system_enabled and !au.system_muted and !p.silent and p.os == .linux;
-    if (want_mic and (p.os == .linux or au.mic_device != null)) {
-        inputs += 1;
-        switch (p.os) {
-            .linux => try a.add(&.{ "-f", "pulse", "-i", au.mic_device orelse "default" }),
-            else => {
-                try a.add(&.{ "-f", "dshow", "-i" });
-                try a.fmt("audio={s}", .{au.mic_device.?});
-            },
-        }
-        try filter.print(a.arena, "[{d}:a]volume={d:.2}[a{d}];", .{ inputs, au.mic_volume, inputs });
-    }
-    if (want_sys) {
-        inputs += 1;
-        try a.add(&.{ "-f", "pulse", "-i", "@DEFAULT_MONITOR@" });
-        try filter.print(a.arena, "[{d}:a]volume={d:.2}[a{d}];", .{ inputs, au.system_volume, inputs });
-    }
-    if (inputs == 0) {
+    // Audio: each live input split, one copy measured for the meters,
+    // the other at its volume into the mix; silence without any.
+    const aa = @import("audio_args.zig");
+    var in: aa.Inputs = .{ .first = 1 };
+    if (!p.silent) in = try aa.addInputs(a, .{ .audio = p.audio, .os = p.os, .fake = p.tones }, 1);
+    if (in.len == 0) {
         try a.add(&.{ "-re", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo" });
         try a.add(&.{ "-map", "0:v", "-map", "1:a" });
     } else {
-        for (1..inputs + 1) |i| try filter.print(a.arena, "[a{d}]", .{i});
-        try filter.print(a.arena, "amix=inputs={d}:normalize=0:dropout_transition=0[aout]", .{inputs});
+        var filter: std.ArrayList(u8) = .empty;
+        try aa.meterFilter(&filter, a.arena, in, .sink);
+        for (in.slice(), 0..) |ch, i| {
+            const vol = if (ch == .mic) p.audio.mic_volume else p.audio.system_volume;
+            try filter.print(a.arena, "[r{d}]volume={d:.2}[a{d}];", .{ in.first + i, vol, i });
+        }
+        for (0..in.len) |i| try filter.print(a.arena, "[a{d}]", .{i});
+        try filter.print(a.arena, "amix=inputs={d}:normalize=0:dropout_transition=0[aout]", .{in.len});
         try a.add(&.{ "-filter_complex", filter.items, "-map", "0:v", "-map", "[aout]" });
     }
+    p.meter_channels.* = in;
 
     const kbps = p.out.video_bitrate_kbps;
     const gop = p.fps * @max(p.out.keyframe_interval_sec, 1);
@@ -322,6 +318,10 @@ test "the encoder mixes audio and picks the encoder" {
     const s = try joined(&a);
     try testing.expect(std.mem.indexOf(u8, s, "-f pulse -i default -f pulse -i @DEFAULT_MONITOR@") != null);
     try testing.expect(std.mem.indexOf(u8, s, "amix=inputs=2") != null);
+    // Each input is split: one copy measured for the meters, before its volume.
+    try testing.expect(std.mem.indexOf(u8, s, "[1:a]asplit=2[r1][s1]") != null);
+    try testing.expect(std.mem.indexOf(u8, s, "astats=metadata=1") != null);
+    try testing.expect(std.mem.indexOf(u8, s, "[r1]volume=1.00[a0]") != null);
     try testing.expect(std.mem.indexOf(u8, s, "-c:v libx264") != null);
     try testing.expect(std.mem.indexOf(u8, s, "-g 60") != null);
     var b: Args = .{ .arena = arena.allocator() };

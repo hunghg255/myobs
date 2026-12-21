@@ -49,3 +49,25 @@ FLV is in Settings → Output.
 Audio is AAC at 48 kHz. Linux takes the microphone and system audio from
 PulseAudio (or PipeWire's Pulse server). Windows takes the microphone by
 its DirectShow name.
+
+## Audio meters
+
+The **Audio** panel shows a meter for the microphone and for system audio.
+
+- Each meter shows the peak of the last 50 ms. It falls back slowly.
+- It moves with the volume slider and empties when muted.
+- While live, it shows what is sent: the encoder keeps the volumes it
+  started with, and a change applies the next time you go live or record.
+- The scale runs from −60 dB to 0 dB:
+
+| Color | Peak |
+|---|---|
+| green | below −18 dB |
+| yellow | −18 dB to −6 dB |
+| red | above −6 dB |
+
+ffmpeg measures the audio. While live or recording, the encoder measures
+what it captures. Otherwise a small ffmpeg runs only to measure, and stops
+before going live, so the devices are free for the encoder.
+
+A muted or disabled input is not captured, so its meter stays empty.

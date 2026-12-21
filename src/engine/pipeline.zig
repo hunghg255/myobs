@@ -13,6 +13,8 @@ const comp = @import("compositor.zig");
 const Capture = @import("capture.zig").Capture;
 const output = @import("output.zig");
 const Recorder = @import("recorder.zig").Recorder;
+const levels_mod = @import("levels.zig");
+const audio_args = @import("audio_args.zig");
 const plan_mod = @import("plan.zig");
 pub const Plan = plan_mod.Plan;
 
@@ -21,6 +23,8 @@ pub const Options = struct {
     /// Live devices replaced by test patterns and silence (selftests).
     fake: bool = false,
     vaapi: bool = false,
+    /// Where the meters' levels go; the encoder measures its inputs.
+    levels: ?*levels_mod.Levels = null,
 };
 
 pub const Pipeline = struct {
@@ -52,6 +56,9 @@ pub const Pipeline = struct {
     transition: t.TransitionSettings = .{ .kind = .cut },
     transition_start_ns: i96 = 0,
     reader_thread: ?std.Thread = null,
+    /// Reads the encoder's stderr: the meters' levels and its errors.
+    stderr_thread: ?std.Thread = null,
+    meter_inputs: audio_args.Inputs = .{ .first = 1 },
 
     pub fn start(gpa: std.mem.Allocator, io: Io, cfg: t.Config, plan: Plan, opts: Options) !*Pipeline {
         const p = try gpa.create(Pipeline);
@@ -59,6 +66,7 @@ pub const Pipeline = struct {
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
         var args: ffmpeg.Args = .{ .arena = arena.allocator() };
+        var inputs: audio_args.Inputs = .{ .first = 1 };
         try ffmpeg.encoderArgs(&args, opts.ffmpeg, .{
             .width = plan.width,
             .height = plan.height,
@@ -66,8 +74,9 @@ pub const Pipeline = struct {
             .out = cfg.output,
             .audio = cfg.audio,
             .os = ffmpeg.Os.native(),
-            .silent = opts.fake,
+            .tones = opts.fake,
             .vaapi = opts.vaapi,
+            .meter_channels = &inputs,
         });
         p.* = .{
             .gpa = gpa,
@@ -80,16 +89,18 @@ pub const Pipeline = struct {
             .encoder = undefined,
             .frame = try gpa.alloc(u8, @as(usize, plan.width) * plan.height * 4),
             .fanout = .{ .gpa = gpa },
+            .meter_inputs = inputs,
         };
         errdefer gpa.free(p.frame);
         p.encoder = try std.process.spawn(io, .{
             .argv = args.list.items,
             .stdin = .pipe,
             .stdout = .pipe,
-            .stderr = .inherit,
+            .stderr = .pipe,
             .create_no_window = true,
         });
         errdefer p.encoder.kill(io);
+        p.stderr_thread = try std.Thread.spawn(.{}, readStderr, .{p});
         try p.setPlan(plan);
         p.reader_thread = try std.Thread.spawn(.{}, readPackets, .{p});
         p.compositor_thread = try std.Thread.spawn(.{}, compositeLoop, .{p});
@@ -104,6 +115,8 @@ pub const Pipeline = struct {
         if (p.encoder.stdin) |f| f.close(p.io);
         p.encoder.stdin = null;
         if (p.reader_thread) |th| th.join();
+        // Its stderr closes as it exits.
+        if (p.stderr_thread) |th| th.join();
         _ = p.encoder.wait(p.io) catch {};
         for (p.captures.items) |c| c.destroy();
         p.captures.deinit(p.gpa);
@@ -115,6 +128,12 @@ pub const Pipeline = struct {
         p.gpa.free(p.frame);
         p.gpa.free(p.from);
         p.gpa.destroy(p);
+    }
+
+    fn readStderr(p: *Pipeline) void {
+        const file = p.encoder.stderr orelse return;
+        var none: levels_mod.Levels = .{};
+        levels_mod.pump(p.io, file, .{ .levels = p.opts.levels orelse &none, .map = p.meter_inputs.slice() });
     }
 
     /// Composites `plan` from now on: captures of sources that stay are

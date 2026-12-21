@@ -35,6 +35,7 @@ pub fn view(a: *App, c: *ui.Context) void {
     dialogs.view(a, c);
     settings.view(a, c);
     @import("accounts_view.zig").pump(a, c);
+    monitorAudio(a);
     _ = ui.toasts(c, &a.toasts);
     // Elapsed times and destination states tick while live or recording;
     // the pipeline follows the scene's edits.
@@ -71,6 +72,14 @@ fn topBar(a: *App, c: *ui.Context) void {
     if (ui.button(c, if (a.session.streaming) L.text(.stopLive) else L.text(.goLive), .{ .variant = if (a.session.streaming) .danger else .primary, .icon = ic.n("radio") }).clicked) toggleStreaming(a);
 }
 
+/// Measures the audio while no encoder has the devices (real app only).
+fn monitorAudio(a: *App) void {
+    const backend = @import("../engine/backend.zig");
+    if (a.dir == null or !backend.capabilities.encoder) return;
+    if (a.live.active()) return a.monitor.stop();
+    a.monitor.ensure(backend.ffmpeg_path, a.cfg().audio, backend.fake_capture, &a.levels);
+}
+
 fn toggleStreaming(a: *App) void {
     if (a.session.streaming) {
         a.live.stopStreaming();
@@ -81,6 +90,8 @@ fn toggleStreaming(a: *App) void {
         error.EncoderUnavailable => a.toastError(L.text(.encoderMissing)),
         error.AlreadyRunning => {},
     };
+    // The encoder takes the devices: the monitor lets them go first.
+    a.monitor.stop();
     a.live.startStreaming(a.cfg().*, a.scene()) catch |e| {
         a.session.stopStreaming();
         return failed(a, L.text(.streamFailed), e);
@@ -99,6 +110,7 @@ fn toggleRecording(a: *App) void {
         else => {},
     };
     const wall: i64 = @intCast(@divTrunc(std.Io.Clock.real.now(a.io).nanoseconds, std.time.ns_per_s));
+    a.monitor.stop();
     a.live.startRecording(a.cfg().*, a.scene(), wall) catch |e| {
         a.session.stopRecording();
         failed(a, L.text(.recordFailed), e);

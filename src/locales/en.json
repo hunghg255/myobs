@@ -172,5 +172,6 @@
   "chatReadOnly": "Read only: sign in to send",
   "twitchChannel": "Twitch channel to read",
   "chatOnLive": "Connect the chat when going live",
-  "destinationsTab": "Destinations"
+  "destinationsTab": "Destinations",
+  "audioNextLive": "Volume changes apply the next time you go live or record."
 }

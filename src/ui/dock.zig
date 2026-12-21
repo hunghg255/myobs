@@ -184,13 +184,34 @@ fn addSourceMenu(a: *App, c: *ui.Context) void {
 
 fn mixer(a: *App, c: *ui.Context) void {
     const au = &a.cfg().audio;
+    const levels = @import("../engine/levels.zig");
+    // While live, the encoder keeps the volumes it started with: the
+    // meters show what is sent.
+    const live = a.live.active();
+    const sent = if (live) a.live.audio else au.*;
+    // Peaks rise at once and fall about 1.5 meters a second, as OBS's do.
+    const now = levels.nowMs(a.io);
+    const dt: f32 = 1.0 / 20.0;
+    const targets = [2]f32{
+        levels.fill(a.levels.get(.mic, now), sent.mic_volume, sent.mic_muted),
+        levels.fill(a.levels.get(.system, now), sent.system_volume, sent.system_muted),
+    };
+    var moving = false;
+    for (&a.meters, targets) |*m, target| {
+        m.* = if (target >= m.*) target else @max(target, m.* - 1.5 * dt);
+        if (m.* > 0.001) moving = true;
+    }
     var changed = false;
-    changed = channel(c, L.text(.mic), &au.mic_volume, &au.mic_muted) or changed;
-    changed = channel(c, L.text(.systemAudio), &au.system_volume, &au.system_muted) or changed;
+    changed = channel(c, L.text(.mic), &au.mic_volume, &au.mic_muted, a.meters[0]) or changed;
+    changed = channel(c, L.text(.systemAudio), &au.system_volume, &au.system_muted, a.meters[1]) or changed;
     if (changed) a.commit();
+    if (live and (sent.mic_volume != au.mic_volume or sent.mic_muted != au.mic_muted or sent.system_volume != au.system_volume or sent.system_muted != au.system_muted))
+        ui.text(c, L.text(.audioNextLive), .{ .size = 11, .color = c.theme.warning, .wrap = true });
+    // The levels come from another thread: look again while they move.
+    if (a.levels.fresh(now) or moving) c.frameIn(dt);
 }
 
-fn channel(c: *ui.Context, title: []const u8, volume: *f32, muted: *bool) bool {
+fn channel(c: *ui.Context, title: []const u8, volume: *f32, muted: *bool, level: f32) bool {
     const th = c.theme;
     ui.column(c, .{ .width = .fill, .gap = 4 });
     defer ui.end(c);
@@ -201,8 +222,7 @@ fn channel(c: *ui.Context, title: []const u8, volume: *f32, muted: *bool) bool {
     const mute = ui.button(c, "", .{ .variant = .ghost, .size = 11, .icon = if (muted.*) ic.n("volume-x") else ic.n("volume-2") }).clicked;
     ui.end(c);
     if (mute) muted.* = !muted.*;
-    // No meter levels until the platform's audio capture is ported.
-    ui.meter(c, 0, .{ .width = .fill, .warning = 0.7, .critical = 0.9 });
+    ui.meter(c, level, .{ .width = .fill, .warning = 0.7, .critical = 0.9 });
     const moved = ui.slider(c, volume, .{ .min = 0, .max = 1, .width = .fill });
     return mute or moved;
 }

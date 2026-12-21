@@ -144,5 +144,6 @@
   "chatReadOnly": "Sólo lectura: conecta una cuenta para escribir",
   "twitchChannel": "Canal de Twitch que leer",
   "chatOnLive": "Conectar el chat al empezar el directo",
-  "destinationsTab": "Destinos"
+  "destinationsTab": "Destinos",
+  "audioNextLive": "Los cambios de volumen se aplican la próxima vez que emitas o grabes."
 }

@@ -19,6 +19,7 @@ pub fn main(init: std.process.Init) !void {
 
     var state = App.init(gpa, io);
     defer state.deinit();
+    state.live.levels = &state.levels;
     const dir_path = try myzig.appPath(gpa, .config, "myobs");
     defer gpa.free(dir_path);
     var dir = try std.Io.Dir.cwd().openDir(io, dir_path, .{});
@@ -71,6 +72,9 @@ test {
     _ = @import("engine/pipeline_test.zig");
     _ = @import("engine/live.zig");
     _ = @import("engine/recorder.zig");
+    _ = @import("engine/levels.zig");
+    _ = @import("engine/audio_args.zig");
+    _ = @import("engine/audio_monitor.zig");
     _ = @import("config/geometry.zig");
     _ = @import("config/profile.zig");
     _ = @import("config/obs_import.zig");
