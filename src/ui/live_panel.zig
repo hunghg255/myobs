@@ -15,7 +15,8 @@ pub fn view(a: *App, c: *ui.Context) void {
     const th = c.theme;
     _ = c.open(.{ .width = .{ .px = 320 }, .height = .fill, .background = th.surface, .padding = .all(12), .gap = 10, .border = th.border }, "live-panel");
     defer c.end();
-    ui.text(c, L.text(.destinations), .{ .size = 12, .weight = .semibold, .color = th.muted });
+    _ = ui.segmented(c, &.{ L.text(.destinationsTab), L.text(.chat) }, &a.live_tab);
+    if (a.live_tab == 1) return @import("chat_view.zig").view(a, c);
     _ = c.open(.{ .grow = 1, .width = .fill, .scroll = true, .gap = 8 }, "dest-list");
     if (a.cfg().destinations.len == 0) emptyState(c);
     var remove_id: ?u64 = null;

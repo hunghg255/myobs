@@ -8,6 +8,10 @@ const Profile = @import("config/profile.zig").Profile;
 const Session = @import("engine/session.zig").Session;
 const Live = @import("engine/live.zig").Live;
 const DestState = @import("engine/session.zig").DestState;
+const Accounts = @import("accounts/accounts.zig").Accounts;
+const Hub = @import("chat/hub.zig").Hub;
+const twitch = @import("accounts/twitch.zig");
+const youtube = @import("accounts/youtube.zig");
 
 pub const version = "0.1.0";
 
@@ -36,6 +40,11 @@ pub const App = struct {
     /// The pipeline feeding the session (Linux and Windows).
     live: Live,
     toasts: ui.Toasts = .{},
+    /// Twitch and YouTube sign-ins, and the unified chat.
+    accounts: Accounts,
+    hub: Hub,
+    /// For the client ids' fallbacks; null in tests.
+    env: ?*const std.process.Environ.Map = null,
     /// The theme shown, easing to the one chosen.
     theme: ui.themes.Switcher = .{},
     drag: ?Drag = null,
@@ -77,13 +86,25 @@ pub const App = struct {
     vbitrate: f32 = 6000,
     record_dir: ui.TextBuffer = .{},
     transition_box: ui.SelectState = .{},
+
+    // Accounts and chat.
+    live_tab: usize = 0,
+    chat_input: ui.TextBuffer = .{},
+    tw_client: ui.TextBuffer = .{},
+    tw_channel: ui.TextBuffer = .{},
+    tw_title: ui.TextBuffer = .{},
+    tw_category: ui.TextBuffer = .{},
+    yt_client: ui.TextBuffer = .{},
+    yt_secret: ui.TextBuffer = .{},
     duration_box: ui.SelectState = .{},
 
     pub fn init(gpa: std.mem.Allocator, io: std.Io) App {
-        return .{ .gpa = gpa, .io = io, .profile = .init(gpa), .live = .{ .gpa = gpa, .io = io } };
+        return .{ .gpa = gpa, .io = io, .profile = .init(gpa), .live = .{ .gpa = gpa, .io = io }, .accounts = .init(gpa, io), .hub = .init(gpa, io) };
     }
 
     pub fn deinit(a: *App) void {
+        a.hub.deinit();
+        a.accounts.deinit();
         a.live.deinit();
         a.profile.deinit();
     }
@@ -120,6 +141,19 @@ pub const App = struct {
     /// A destination's state: the sender's own while it runs.
     pub fn destState(a: *App, id: u64) DestState {
         return a.live.status(id) orelse a.session.status(id);
+    }
+
+    /// Twitch's client id from Settings or the environment.
+    pub fn twitchClientId(a: *App) ?[]const u8 {
+        const s = a.cfg().accounts.twitch_client_id;
+        if (s.len > 0) return s;
+        return twitch.clientId("", a.env orelse return null);
+    }
+
+    pub fn youtubeCredentials(a: *App) ?youtube.Credentials {
+        const s = a.cfg().accounts;
+        if (s.youtube_client_id.len > 0) return .{ .id = s.youtube_client_id, .secret = s.youtube_client_secret };
+        return youtube.credentials("", "", a.env orelse return null);
     }
 
     pub fn toastError(a: *App, title: []const u8) void {

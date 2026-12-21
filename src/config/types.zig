@@ -306,6 +306,21 @@ pub const UiSettings = struct {
     hidden_canvases: []const Canvas = &.{},
 };
 
+/// The apps' client ids for signing in (not secrets: Twitch's is a public
+/// client, Google's desktop secret is not confidential). Empty falls back
+/// to the environment (`MYOBS_TWITCH_CLIENT_ID`, `MYOBS_YOUTUBE_CLIENT_ID`,
+/// `MYOBS_YOUTUBE_CLIENT_SECRET`). The tokens are kept apart, in
+/// `accounts.json`.
+pub const AccountSettings = struct {
+    twitch_client_id: []const u8 = "",
+    youtube_client_id: []const u8 = "",
+    youtube_client_secret: []const u8 = "",
+    /// The Twitch channel whose chat is read; empty: the signed-in user's.
+    twitch_channel: []const u8 = "",
+    /// Connects the chat when a stream starts.
+    chat_on_live: bool = true,
+};
+
 pub const Config = struct {
     video: VideoSettings = .{},
     vertical: VerticalSettings = .{},
@@ -316,6 +331,7 @@ pub const Config = struct {
     scenes: []Scene = &.{},
     active_scene: u64 = 0,
     ui: UiSettings = .{},
+    accounts: AccountSettings = .{},
     check_updates: bool = true,
     last_version: []const u8 = "",
 };

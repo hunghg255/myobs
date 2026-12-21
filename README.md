@@ -22,6 +22,9 @@ Go live everywhere at once: a streaming studio in Zig, ported from
 - An RTMP and RTMPS publisher in Zig (handshake, AMF0, FLV, Enhanced RTMP
   multitrack), tested against a server on the loopback.
 
+- Sign in to Twitch and YouTube: fetch the stream key into a destination,
+  set the Twitch title and category, and read and send chat from both in
+  one panel.
 - Import the scenes of OBS Studio, with their sources' placement.
 - On Linux and Windows: go live and record. ffmpeg captures the screen,
   windows and cameras and encodes H.264 and AAC; myobs composites the

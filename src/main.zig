@@ -34,6 +34,8 @@ pub fn main(init: std.process.Init) !void {
             try state.profile.initDefault();
         },
     };
+    state.env = init.environ_map;
+    state.accounts.load(dir) catch |e| if (e != error.FileNotFound) std.log.warn("accounts.json could not be read ({s})", .{@errorName(e)});
     i18n.apply(gpa, state.profile.cfg.ui.language);
     icons.install();
     backend.detect(init.arena.allocator(), io, init.environ_map);
@@ -73,6 +75,14 @@ test {
     _ = @import("config/profile.zig");
     _ = @import("config/obs_import.zig");
     _ = @import("config/obs_files.zig");
+    _ = @import("net/http.zig");
+    _ = @import("accounts/oauth.zig");
+    _ = @import("accounts/accounts_test.zig");
+    _ = @import("chat/model.zig");
+    _ = @import("chat/irc.zig");
+    _ = @import("chat/youtube_chat.zig");
+    _ = @import("accounts/accounts.zig");
+    _ = @import("accounts/jobs.zig");
     _ = @import("i18n.zig");
     _ = @import("ui/dialogs.zig");
     _ = @import("ui/tests.zig");

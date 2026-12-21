@@ -34,6 +34,7 @@ pub fn view(a: *App, c: *ui.Context) void {
     @import("status_bar.zig").view(a, c);
     dialogs.view(a, c);
     settings.view(a, c);
+    @import("accounts_view.zig").pump(a, c);
     _ = ui.toasts(c, &a.toasts);
     // Elapsed times and destination states tick while live or recording;
     // the pipeline follows the scene's edits.
@@ -82,8 +83,10 @@ fn toggleStreaming(a: *App) void {
     };
     a.live.startStreaming(a.cfg().*, a.scene()) catch |e| {
         a.session.stopStreaming();
-        failed(a, L.text(.streamFailed), e);
+        return failed(a, L.text(.streamFailed), e);
     };
+    if (a.cfg().accounts.chat_on_live and !a.hub.connected())
+        _ = a.hub.connect(&a.accounts, a.cfg().accounts, a.youtubeCredentials());
 }
 
 fn toggleRecording(a: *App) void {

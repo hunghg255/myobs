@@ -12,6 +12,7 @@ const enSidebar = [
       { text: 'Going live', link: '/guide/streaming' },
       { text: 'Scenes and sources', link: '/guide/sources' },
       { text: 'Appearance', link: '/guide/appearance' },
+      { text: 'Twitch, YouTube and chat', link: '/guide/accounts' },
     ],
   },
   {
@@ -31,6 +32,7 @@ const viSidebar = [
       { text: 'Phát trực tiếp', link: '/vi/guide/streaming' },
       { text: 'Scene và nguồn', link: '/vi/guide/sources' },
       { text: 'Giao diện', link: '/vi/guide/appearance' },
+      { text: 'Twitch, YouTube và chat', link: '/vi/guide/accounts' },
     ],
   },
   {
