@@ -6,18 +6,19 @@ Go live everywhere at once: a streaming studio in Zig, ported from
 
 > Based on Midulive by midudev (https://github.com/midudev/midulive)
 
-![The main window: canvases, scenes, sources, audio, transition and destinations](docs/screenshot.png)
+![The main window: canvases, scenes, sources, audio, transition and destinations](docs/images/main.png)
 
 ## What works
 
 - Scenes and sources: screen, window, camera, image, video, color, text,
-  countdown, chat and web page. Select a source on the canvas and drag it.
+  countdown, chat and web page. Drag, resize and snap them on the canvas;
+  fade between scenes while live.
 - A horizontal canvas and an optional vertical one (TikTok, Instagram,
   Shorts), each with its own layout.
 - Destinations for YouTube, Twitch, Kick, Instagram, TikTok, X, Facebook or
   any RTMP server, with their ingest servers filled in.
-- Settings for video, encoder and output, in English, Spanish and
-  Vietnamese. The profile is saved as JSON in the app's settings folder.
+- Six color themes and three icon weights, switched live. Settings for
+  video, encoder and output, in English, Spanish and Vietnamese. The profile is saved as JSON in the app's settings folder.
 - An RTMP and RTMPS publisher in Zig (handshake, AMF0, FLV, Enhanced RTMP
   multitrack), tested against a server on the loopback.
 
@@ -29,6 +30,15 @@ Go live everywhere at once: a streaming studio in Zig, ported from
 macOS capture and encoding are not ported yet: there, captured sources
 show a placeholder. See [docs/PORTING.md](docs/PORTING.md) for the status,
 the limits and the plan.
+
+## Documentation
+
+The guide, in English and Vietnamese, is in [docs/](docs/) and builds into
+a site:
+
+```sh
+cd docs && npm install && npm run dev
+```
 
 ## Build
 

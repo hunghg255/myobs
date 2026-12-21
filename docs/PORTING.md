@@ -33,12 +33,12 @@ Done means ported and tested; todo means not started.
 | `engine/rtmp.rs`: URL, chunks, handshake, connect/publish, ping, ack, status | `engine/rtmp_chunk.zig`, `rtmp.zig` | done |
 | `engine/rtmp.rs`: RTMPS | `engine/rtmp_net.zig` | done (system CA bundle) |
 | `engine/output.rs`: fan-out, reconnection | `engine/output.zig`, `session.zig` | done (a thread per destination, backoff, headers resent on reconnect) |
-| `ui/main_view.rs`: canvases, select, drag | `ui/preview.zig` | done (resize handles, crop: todo) |
+| `ui/main_view.rs`: canvases, select, drag, resize | `ui/preview.zig`, `canvas_drag.zig` | done, with snapping (crop handles: todo) |
 | `ui/main_view.rs`: dock (scenes, sources, mixer, transition) | `ui/dock.zig` | done (meter levels need audio capture) |
 | `ui/live_panel.rs`: destinations | `ui/live_panel.zig` | done |
 | `ui/settings.rs` | `ui/settings.zig` | general, video, output done |
 | `ui/dialogs.rs`, `ui/about.rs` | `ui/dialogs.zig` | add source, rename, About done |
-| `engine/core.rs`: compositing thread | `engine/pipeline.zig`, `plan.zig`, `live.zig` | Linux, Windows: done, both canvases (each with its own encoder); transitions, adaptive bitrate: todo |
+| `engine/core.rs`: compositing thread | `engine/pipeline.zig`, `plan.zig`, `live.zig` | Linux, Windows: done, both canvases (each with its own encoder), fade and fade-to-black transitions; adaptive bitrate: todo |
 | `engine/compositor.rs` (Metal → NV12) | `engine/compositor.zig` (CPU, RGBA) | done on the CPU; a GPU path: todo |
 | `engine/devices.rs`, `capture.rs` | `engine/capture.zig`, `ffmpeg.zig` | Linux: x11grab, v4l2; Windows: gdigrab, dshow; macOS: todo |
 | `engine/video_encoder.rs` (VideoToolbox) | `engine/ffmpeg.zig` | libx264, h264_vaapi (Linux), h264_mf (Windows); HEVC: todo |
@@ -74,8 +74,8 @@ Limits:
   the PipeWire screencast portal is todo.
 - Windows needs the microphone's DirectShow name (`ffmpeg -list_devices
   true -f dshow -i dummy`); system audio is todo.
-- Countdown, chat and web page sources are drawn in the preview but not in
-  the stream yet.
+- Chat and web page sources are drawn in the preview but not in the
+  stream yet.
 - The vertical canvas runs a second encoder and its own captures: about
   twice the CPU while both are live. On Windows, two encoders may not
   both open the same DirectShow microphone.
