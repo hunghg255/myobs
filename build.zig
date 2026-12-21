@@ -27,4 +27,13 @@ pub fn build(b: *std.Build) void {
 
     const lines = b.addSystemCommand(&.{ "sh", "tools/lines.sh" });
     b.step("lines", "Check that no file is over 600 lines").dependOn(&lines.step);
+
+    // The compositor's speed against its reference, always optimized.
+    const bench = b.addExecutable(.{ .name = "bench-compositor", .root_module = b.createModule(.{
+        .root_source_file = b.path("tools/bench/compositor.zig"),
+        .target = target,
+        .optimize = .ReleaseFast,
+        .imports = &.{.{ .name = "e", .module = b.createModule(.{ .root_source_file = b.path("src/bench_exports.zig"), .target = target, .optimize = .ReleaseFast }) }},
+    }) });
+    b.step("bench", "Time the compositor at 1080p").dependOn(&b.addRunArtifact(bench).step);
 }

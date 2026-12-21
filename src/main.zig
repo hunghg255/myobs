@@ -60,6 +60,7 @@ test {
     _ = @import("engine/flv_reader.zig");
     _ = @import("engine/ffmpeg.zig");
     _ = @import("engine/compositor.zig");
+    _ = @import("engine/compositor_ref.zig");
     _ = @import("engine/output.zig");
     _ = @import("engine/rtmp_server.zig");
     _ = @import("engine/capture.zig");
