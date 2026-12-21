@@ -1,0 +1,75 @@
+//! The whole pipeline against a loopback RTMP server, with test patterns
+//! and silence in place of devices. Skipped where ffmpeg is missing.
+const std = @import("std");
+const t = @import("../config/types.zig");
+const Pipeline = @import("pipeline.zig").Pipeline;
+const Plan = @import("plan.zig").Plan;
+const ffmpeg = @import("ffmpeg.zig");
+const rtmp_server = @import("rtmp_server.zig");
+const flv_reader = @import("flv_reader.zig");
+
+fn serve(s: *rtmp_server.Server, gpa: std.mem.Allocator, io: std.Io) void {
+    s.serveOne(gpa, io) catch {};
+}
+
+test "streams and records a scene through ffmpeg" {
+    const gpa = std.testing.allocator;
+    const io = std.testing.io;
+    const exe = ffmpeg.exe(null);
+    if (!ffmpeg.available(gpa, io, exe)) return error.SkipZigTest;
+
+    var server = try rtmp_server.Server.listen(io);
+    defer server.deinit(io);
+    const th = try std.Thread.spawn(.{}, serve, .{ &server, gpa, io });
+
+    var sources = [_]t.Source{
+        .{ .id = 1, .kind = .{ .color = .{ .rgb = 0x203040 } }, .w = 320, .h = 180 },
+        .{ .id = 2, .kind = .{ .display = .{} }, .x = 40, .y = 20, .w = 160, .h = 90 },
+    };
+    const scene: t.Scene = .{ .sources = &sources };
+    var cfg: t.Config = .{};
+    cfg.video.width = 320;
+    cfg.video.height = 180;
+    cfg.video.fps = 15;
+    cfg.output.encoder = .h264_software;
+    cfg.output.video_bitrate_kbps = 500;
+    cfg.output.keyframe_interval_sec = 1;
+    const plan = try Plan.build(gpa, cfg, &scene, .main);
+    defer plan.deinit(gpa);
+
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+
+    const p = try Pipeline.start(gpa, io, cfg, plan, .{ .ffmpeg = exe, .fake = true });
+    var url_buf: [64]u8 = undefined;
+    const url = try std.fmt.bufPrint(&url_buf, "rtmp://127.0.0.1:{d}/live", .{server.port()});
+    try p.addDestination(.{ .id = 7, .server = url, .key = "test" });
+    try p.startRecording(tmp.dir, "out.flv");
+
+    // Up to ten seconds for two seconds of video.
+    var waited: u32 = 0;
+    while (server.counts.video.load(.monotonic) < 30 and waited < 100) : (waited += 1) {
+        try std.Io.sleep(io, .fromMilliseconds(100), .awake);
+    }
+    const live = p.status(7);
+    p.destroy();
+    th.join();
+
+    try std.testing.expect(server.counts.published.load(.acquire));
+    try std.testing.expectEqual(@as(?@import("session.zig").DestState, .live), live);
+    try std.testing.expect(server.counts.keyframes.load(.monotonic) >= 2);
+    try std.testing.expect(server.counts.audio.load(.monotonic) > 0);
+    try std.testing.expect(server.counts.metadata.load(.monotonic) >= 1);
+
+    // The recording is an FLV ffmpeg itself can read back.
+    const data = try tmp.dir.readFileAlloc(io, "out.flv", gpa, .limited(64 << 20));
+    defer gpa.free(data);
+    var in: std.Io.Reader = .fixed(data);
+    var fr: flv_reader.Reader = .{ .gpa = gpa, .in = &in };
+    var videos: u32 = 0;
+    while (try fr.next()) |tag| {
+        defer gpa.free(tag.data);
+        if (tag.kind == .video) videos += 1;
+    }
+    try std.testing.expect(videos > 10);
+}

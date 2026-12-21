@@ -1,0 +1,286 @@
+//! The live pipeline of Linux and Windows: captures → compositor → the
+//! ffmpeg encoder → FLV packets → every destination and the recording.
+//! It runs while streaming or recording. After midulive's
+//! `src/engine/core.rs`.
+const std = @import("std");
+const Io = std.Io;
+const t = @import("../config/types.zig");
+const geo = @import("../config/geometry.zig");
+const flv = @import("flv.zig");
+const flv_reader = @import("flv_reader.zig");
+const ffmpeg = @import("ffmpeg.zig");
+const comp = @import("compositor.zig");
+const Capture = @import("capture.zig").Capture;
+const output = @import("output.zig");
+const plan_mod = @import("plan.zig");
+pub const Plan = plan_mod.Plan;
+
+pub const Options = struct {
+    ffmpeg: []const u8,
+    /// Live devices replaced by test patterns and silence (selftests).
+    fake: bool = false,
+    vaapi: bool = false,
+};
+
+pub const Pipeline = struct {
+    gpa: std.mem.Allocator,
+    io: Io,
+    opts: Options,
+    width: u32,
+    height: u32,
+    fps: u32,
+    out: t.OutputSettings,
+    encoder: std.process.Child,
+    frame: []u8,
+    // What is composited, replaced on a scene change.
+    layers_mutex: Io.Mutex = .init,
+    layers: std.ArrayList(comp.Layer) = .empty,
+    captures: std.ArrayList(*Capture) = .empty,
+    // Where packets go.
+    sinks_mutex: Io.Mutex = .init,
+    fanout: output.Fanout,
+    recorder: ?Recorder = null,
+    /// Metadata and sequence headers, for sinks that join later.
+    headers: std.ArrayList(flv.MediaPacket) = .empty,
+    stop: std.atomic.Value(bool) = .init(false),
+    frames: std.atomic.Value(u32) = .init(0),
+    packets: std.atomic.Value(u32) = .init(0),
+    compositor_thread: ?std.Thread = null,
+    reader_thread: ?std.Thread = null,
+
+    pub fn start(gpa: std.mem.Allocator, io: Io, cfg: t.Config, plan: Plan, opts: Options) !*Pipeline {
+        const p = try gpa.create(Pipeline);
+        errdefer gpa.destroy(p);
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        var args: ffmpeg.Args = .{ .arena = arena.allocator() };
+        try ffmpeg.encoderArgs(&args, opts.ffmpeg, .{
+            .width = plan.width,
+            .height = plan.height,
+            .fps = plan.fps,
+            .out = cfg.output,
+            .audio = cfg.audio,
+            .os = ffmpeg.Os.native(),
+            .silent = opts.fake,
+            .vaapi = opts.vaapi,
+        });
+        p.* = .{
+            .gpa = gpa,
+            .io = io,
+            .opts = opts,
+            .width = plan.width,
+            .height = plan.height,
+            .fps = plan.fps,
+            .out = cfg.output,
+            .encoder = undefined,
+            .frame = try gpa.alloc(u8, @as(usize, plan.width) * plan.height * 4),
+            .fanout = .{ .gpa = gpa },
+        };
+        errdefer gpa.free(p.frame);
+        p.encoder = try std.process.spawn(io, .{
+            .argv = args.list.items,
+            .stdin = .pipe,
+            .stdout = .pipe,
+            .stderr = .inherit,
+            .create_no_window = true,
+        });
+        errdefer p.encoder.kill(io);
+        try p.setPlan(plan);
+        p.reader_thread = try std.Thread.spawn(.{}, readPackets, .{p});
+        p.compositor_thread = try std.Thread.spawn(.{}, compositeLoop, .{p});
+        return p;
+    }
+
+    /// Stops everything: the encoder finishes what it has, then the
+    /// destinations and the recording close.
+    pub fn destroy(p: *Pipeline) void {
+        p.stop.store(true, .release);
+        if (p.compositor_thread) |th| th.join();
+        if (p.encoder.stdin) |f| f.close(p.io);
+        p.encoder.stdin = null;
+        if (p.reader_thread) |th| th.join();
+        _ = p.encoder.wait(p.io) catch {};
+        for (p.captures.items) |c| c.destroy();
+        p.captures.deinit(p.gpa);
+        p.layers.deinit(p.gpa);
+        p.fanout.deinit();
+        if (p.recorder) |*r| r.close(p.io);
+        for (p.headers.items) |h| p.gpa.free(h.data);
+        p.headers.deinit(p.gpa);
+        p.gpa.free(p.frame);
+        p.gpa.destroy(p);
+    }
+
+    /// Composites `plan` from now on: captures of sources that stay are
+    /// kept, new ones start, the others stop.
+    pub fn setPlan(p: *Pipeline, plan: Plan) !void {
+        var next: std.ArrayList(*Capture) = .empty;
+        defer next.deinit(p.gpa);
+        var layers: std.ArrayList(comp.Layer) = .empty;
+        errdefer layers.deinit(p.gpa);
+        for (plan.sources) |s| {
+            var layer: comp.Layer = .{ .x = s.x, .y = s.y, .w = s.w, .h = s.h, .opacity = s.opacity };
+            if (s.kind == .color) {
+                layer.fill = s.kind.color.rgb;
+            } else {
+                const cap = p.takeCapture(s) orelse try Capture.start(p.gpa, p.io, p.opts.ffmpeg, s.id, s.kind, s.w, s.h, p.fps, s.crop, p.opts.fake) orelse continue;
+                try next.append(p.gpa, cap);
+                layer.slot = &cap.slot;
+            }
+            try layers.append(p.gpa, layer);
+        }
+        p.layers_mutex.lockUncancelable(p.io);
+        std.mem.swap(std.ArrayList(comp.Layer), &p.layers, &layers);
+        std.mem.swap(std.ArrayList(*Capture), &p.captures, &next);
+        p.layers_mutex.unlock(p.io);
+        layers.deinit(p.gpa);
+        // What is left in `next` now is the old captures no layer uses.
+        for (next.items) |c| c.destroy();
+    }
+
+    fn takeCapture(p: *Pipeline, s: plan_mod.Source) ?*Capture {
+        for (p.captures.items, 0..) |c, i| {
+            if (c.id == s.id and c.tag == s.kind and c.slot.w == s.w and c.slot.h == s.h and s.kind != .text) {
+                _ = p.captures.swapRemove(i);
+                return c;
+            }
+        }
+        return null;
+    }
+
+    /// Starts sending to `d`, with the headers so far.
+    pub fn addDestination(p: *Pipeline, d: t.Destination) !void {
+        p.sinks_mutex.lockUncancelable(p.io);
+        defer p.sinks_mutex.unlock(p.io);
+        try p.fanout.add(p.io, d, p.out);
+        const s = p.fanout.senders.items[p.fanout.senders.items.len - 1];
+        for (p.headers.items) |h| s.push(h) catch {};
+    }
+
+    pub fn removeDestinations(p: *Pipeline) void {
+        p.sinks_mutex.lockUncancelable(p.io);
+        const old = p.fanout;
+        p.fanout = .{ .gpa = p.gpa };
+        p.sinks_mutex.unlock(p.io);
+        var o = old;
+        o.deinit();
+    }
+
+    pub fn startRecording(p: *Pipeline, dir: Io.Dir, name: []const u8) !void {
+        p.sinks_mutex.lockUncancelable(p.io);
+        defer p.sinks_mutex.unlock(p.io);
+        if (p.recorder != null) return;
+        var r = try Recorder.open(p.gpa, p.io, dir, name);
+        errdefer r.close(p.io);
+        for (p.headers.items) |h| try r.write(h);
+        p.recorder = r;
+    }
+
+    pub fn stopRecording(p: *Pipeline) void {
+        p.sinks_mutex.lockUncancelable(p.io);
+        defer p.sinks_mutex.unlock(p.io);
+        if (p.recorder) |*r| r.close(p.io);
+        p.recorder = null;
+    }
+
+    pub fn status(p: *Pipeline, id: u64) ?@import("session.zig").DestState {
+        p.sinks_mutex.lockUncancelable(p.io);
+        defer p.sinks_mutex.unlock(p.io);
+        return p.fanout.status(id);
+    }
+
+    fn compositeLoop(p: *Pipeline) void {
+        var buf: [256 * 1024]u8 = undefined;
+        var w = p.encoder.stdin.?.writerStreaming(p.io, &buf);
+        const t0 = Io.Clock.awake.now(p.io);
+        const frame_ns: i96 = @divTrunc(std.time.ns_per_s, p.fps);
+        var n: u64 = 0;
+        while (!p.stop.load(.acquire)) : (n += 1) {
+            p.layers_mutex.lockUncancelable(p.io);
+            comp.compose(p.io, p.frame, p.width, p.height, p.layers.items);
+            p.layers_mutex.unlock(p.io);
+            w.interface.writeAll(p.frame) catch return;
+            w.interface.flush() catch return;
+            _ = p.frames.fetchAdd(1, .monotonic);
+            // Paced by the clock: a late frame is not waited for.
+            const due = t0.nanoseconds + @as(i96, @intCast(n + 1)) * frame_ns;
+            const now = Io.Clock.awake.now(p.io).nanoseconds;
+            if (due > now) Io.sleep(p.io, .fromNanoseconds(due - now), .awake) catch return;
+        }
+    }
+
+    fn readPackets(p: *Pipeline) void {
+        var buf: [256 * 1024]u8 = undefined;
+        var r = p.encoder.stdout.?.readerStreaming(p.io, &buf);
+        var fr: flv_reader.Reader = .{ .gpa = p.gpa, .in = &r.interface };
+        while (true) {
+            const tag = (fr.next() catch return) orelse return;
+            defer p.gpa.free(tag.data);
+            var pkt = tag.packet();
+            var meta: ?[]const u8 = null;
+            defer if (meta) |m| p.gpa.free(m);
+            if (pkt.kind == .script) {
+                // RTMP wants `@setDataFrame` before `onMetaData`.
+                const mp = flv.metadataPacket(p.gpa, .{
+                    .width = p.width,
+                    .height = p.height,
+                    .fps = p.fps,
+                    .video_kbps = p.out.video_bitrate_kbps,
+                    .audio_kbps = p.out.audio_bitrate_kbps,
+                }) catch continue;
+                meta = mp.data;
+                pkt = mp;
+            }
+            p.sinks_mutex.lockUncancelable(p.io);
+            defer p.sinks_mutex.unlock(p.io);
+            if (pkt.header) p.keepHeader(pkt) catch {};
+            p.fanout.push(pkt);
+            if (p.recorder) |*rec| rec.write(pkt) catch {
+                rec.close(p.io);
+                p.recorder = null;
+            };
+            _ = p.packets.fetchAdd(1, .monotonic);
+        }
+    }
+
+    fn keepHeader(p: *Pipeline, pkt: flv.MediaPacket) !void {
+        var copy = pkt;
+        copy.data = try p.gpa.dupe(u8, pkt.data);
+        for (p.headers.items) |*h| if (h.kind == pkt.kind) {
+            p.gpa.free(h.data);
+            h.* = copy;
+            return;
+        };
+        try p.headers.append(p.gpa, copy);
+    }
+};
+
+/// A recording: the stream's packets in an FLV file, no second encode.
+pub const Recorder = struct {
+    file: Io.File,
+    buf: []u8,
+    w: Io.File.Writer,
+    gpa: std.mem.Allocator,
+
+    pub fn open(gpa: std.mem.Allocator, io: Io, dir: Io.Dir, name: []const u8) !Recorder {
+        const file = try dir.createFile(io, name, .{});
+        errdefer file.close(io);
+        const buf = try gpa.alloc(u8, 256 * 1024);
+        var r: Recorder = .{ .file = file, .buf = buf, .w = file.writerStreaming(io, buf), .gpa = gpa };
+        try (flv_reader.Writer{ .out = &r.w.interface }).header(true, true);
+        return r;
+    }
+
+    pub fn write(r: *Recorder, pkt: flv.MediaPacket) !void {
+        // A file's metadata has no `@setDataFrame`: skip that first string.
+        var data = pkt.data;
+        if (pkt.kind == .script and data.len > 16 and std.mem.eql(u8, data[3..16], "@setDataFrame")) data = data[16..];
+        try (flv_reader.Writer{ .out = &r.w.interface }).tag(pkt.kind, pkt.ts_ms, data);
+    }
+
+    pub fn close(r: *Recorder, io: Io) void {
+        r.w.interface.flush() catch {};
+        r.file.close(io);
+        r.gpa.free(r.buf);
+    }
+};

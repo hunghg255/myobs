@@ -9,6 +9,7 @@ const App = @import("app.zig").App;
 const main_view = @import("ui/main_view.zig");
 const i18n = @import("i18n.zig");
 const icons = @import("ui/icons.zig");
+const backend = @import("engine/backend.zig");
 
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
@@ -35,6 +36,7 @@ pub fn main(init: std.process.Init) !void {
     };
     i18n.apply(gpa, state.profile.cfg.ui.language);
     icons.install();
+    backend.detect(gpa, io, init.environ_map);
 
     _ = try app.newWindow(.{
         .title = "myobs",
@@ -55,6 +57,16 @@ test {
     _ = @import("engine/rtmp.zig");
     _ = @import("engine/rtmp_net.zig");
     _ = @import("engine/session.zig");
+    _ = @import("engine/flv_reader.zig");
+    _ = @import("engine/ffmpeg.zig");
+    _ = @import("engine/compositor.zig");
+    _ = @import("engine/output.zig");
+    _ = @import("engine/rtmp_server.zig");
+    _ = @import("engine/capture.zig");
+    _ = @import("engine/plan.zig");
+    _ = @import("engine/pipeline.zig");
+    _ = @import("engine/pipeline_test.zig");
+    _ = @import("engine/live.zig");
     _ = @import("config/geometry.zig");
     _ = @import("config/profile.zig");
     _ = @import("i18n.zig");

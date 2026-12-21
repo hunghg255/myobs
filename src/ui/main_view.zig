@@ -31,8 +31,12 @@ pub fn view(a: *App, c: *ui.Context) void {
     dialogs.view(a, c);
     settings.view(a, c);
     _ = ui.toasts(c, &a.toasts);
-    // Elapsed times tick while live or recording.
-    if (a.session.streaming or a.session.recording) c.frameIn(1);
+    // Elapsed times and destination states tick while live or recording;
+    // the pipeline follows the scene's edits.
+    if (a.session.streaming or a.session.recording) {
+        a.live.update(a.cfg().*, a.scene());
+        c.frameIn(1);
+    }
 }
 
 fn topBar(a: *App, c: *ui.Context) void {
@@ -59,18 +63,37 @@ fn topBar(a: *App, c: *ui.Context) void {
 }
 
 fn toggleStreaming(a: *App) void {
-    if (a.session.streaming) return a.session.stopStreaming();
-    a.session.startStreaming(a.cfg().*, a.now_ms) catch |e| switch (e) {
+    if (a.session.streaming) {
+        a.live.stopStreaming();
+        return a.session.stopStreaming();
+    }
+    a.session.startStreaming(a.cfg().*, a.now_ms) catch |e| return switch (e) {
         error.NoDestinations => a.toastError(L.text(.noEnabledDestinations)),
         error.EncoderUnavailable => a.toastError(L.text(.encoderMissing)),
         error.AlreadyRunning => {},
     };
+    a.live.startStreaming(a.cfg().*, a.scene()) catch |e| {
+        a.session.stopStreaming();
+        failed(a, L.text(.streamFailed), e);
+    };
 }
 
 fn toggleRecording(a: *App) void {
-    if (a.session.recording) return a.session.stopRecording();
-    a.session.startRecording(a.now_ms) catch |e| switch (e) {
+    if (a.session.recording) {
+        a.live.stopRecording();
+        return a.session.stopRecording();
+    }
+    a.session.startRecording(a.now_ms) catch |e| return switch (e) {
         error.EncoderUnavailable => a.toastError(L.text(.encoderMissing)),
         else => {},
     };
+    const wall: i64 = @intCast(@divTrunc(std.Io.Clock.real.now(a.io).nanoseconds, std.time.ns_per_s));
+    a.live.startRecording(a.cfg().*, a.scene(), wall) catch |e| {
+        a.session.stopRecording();
+        failed(a, L.text(.recordFailed), e);
+    };
+}
+
+fn failed(a: *App, title: []const u8, e: anyerror) void {
+    _ = a.toasts.add(.{ .title = title, .description = @errorName(e), .kind = .@"error", .timeout = 6 });
 }

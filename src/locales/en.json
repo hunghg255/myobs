@@ -107,7 +107,7 @@
   "urlField": "URL",
   "minutes": "Minutes",
   "notOnPlatform": "Not captured on this platform yet",
-  "encoderMissing": "This platform has no video encoder in myobs yet",
+  "encoderMissing": "No video encoder: install ffmpeg (Linux, Windows) or set MYOBS_FFMPEG",
   "noEnabledDestinations": "Enable at least one destination with a stream key",
   "tagline": "Go live everywhere at once.",
   "license": "Free software under the GNU GPL v3.",
@@ -121,5 +121,9 @@
   "statusIdle": "Ready",
   "statusConnecting": "Connecting…",
   "statusLive": "Live",
-  "statusError": "Error"
+  "statusError": "Error",
+  "streamFailed": "Could not go live",
+  "recordFailed": "Could not start recording",
+  "windowField": "Window (X11 id from xwininfo, or title on Windows)",
+  "cameraField": "Camera device (/dev/video0, or the DirectShow name)"
 }

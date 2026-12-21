@@ -79,7 +79,7 @@
   "urlField": "URL",
   "minutes": "Minutos",
   "notOnPlatform": "Aún no se captura en esta plataforma",
-  "encoderMissing": "Esta plataforma aún no tiene codificador de vídeo en myobs",
+  "encoderMissing": "Sin codificador de vídeo: instala ffmpeg (Linux, Windows) o define MYOBS_FFMPEG",
   "noEnabledDestinations": "Activa al menos un destino con clave de emisión",
   "tagline": "Emite en todas partes a la vez.",
   "license": "Software libre bajo la GNU GPL v3.",
@@ -93,5 +93,9 @@
   "statusIdle": "Listo",
   "statusConnecting": "Conectando…",
   "statusLive": "En directo",
-  "statusError": "Error"
+  "statusError": "Error",
+  "streamFailed": "No se pudo emitir en directo",
+  "recordFailed": "No se pudo empezar a grabar",
+  "windowField": "Ventana (id de X11 de xwininfo, o título en Windows)",
+  "cameraField": "Cámara (/dev/video0, o el nombre de DirectShow)"
 }

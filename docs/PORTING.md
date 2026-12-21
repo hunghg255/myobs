@@ -18,7 +18,7 @@ file at most 600 lines, and every feature declared on every platform.
 | Texts | `src/i18n.rs` (es, en) | `src/locales/*.json`, myzig `i18n` (en, es, vi) |
 | Wire formats | `src/engine/flv.rs`, `rtmp.rs` | `src/engine/amf.zig`, `flv.zig`, `rtmp_chunk.zig`, `rtmp.zig` |
 | Network | `std::net` + rustls | `std.Io.net` + `std.crypto.tls` (`rtmp_net.zig`) |
-| Capture, compositing, encoding | ScreenCaptureKit, AVFoundation, Metal, VideoToolbox, AudioToolbox | `src/engine/backend.zig`: to be ported per platform |
+| Capture, compositing, encoding | ScreenCaptureKit, AVFoundation, Metal, VideoToolbox, AudioToolbox | Linux, Windows: ffmpeg processes and a CPU compositor (`src/engine/pipeline.zig`); macOS: todo |
 
 ## Status
 
@@ -32,24 +32,51 @@ Done means ported and tested; todo means not started.
 | `engine/flv.rs`: AMF0, metadata, H.264/HEVC, Enhanced RTMP multitrack, AAC | `engine/amf.zig`, `flv.zig` | done |
 | `engine/rtmp.rs`: URL, chunks, handshake, connect/publish, ping, ack, status | `engine/rtmp_chunk.zig`, `rtmp.zig` | done |
 | `engine/rtmp.rs`: RTMPS | `engine/rtmp_net.zig` | done (system CA bundle) |
-| `engine/output.rs`: fan-out, reconnection | `engine/session.zig` | states and backoff done; sender thread todo |
+| `engine/output.rs`: fan-out, reconnection | `engine/output.zig`, `session.zig` | done (a thread per destination, backoff, headers resent on reconnect) |
 | `ui/main_view.rs`: canvases, select, drag | `ui/preview.zig` | done (resize handles, crop: todo) |
 | `ui/main_view.rs`: dock (scenes, sources, mixer, transition) | `ui/dock.zig` | done (meter levels need audio capture) |
 | `ui/live_panel.rs`: destinations | `ui/live_panel.zig` | done |
 | `ui/settings.rs` | `ui/settings.zig` | general, video, output done |
 | `ui/dialogs.rs`, `ui/about.rs` | `ui/dialogs.zig` | add source, rename, About done |
-| `engine/core.rs`: compositing thread, transitions, adaptive bitrate | | todo |
-| `engine/compositor.rs` (Metal → NV12) | | todo |
-| `engine/devices.rs`, `capture.rs` (ScreenCaptureKit, AVFoundation) | | todo |
-| `engine/video_encoder.rs` (VideoToolbox) | | todo |
-| `engine/audio.rs` (mixer, AAC) | | todo (myzig's `audio` mixer may serve) |
-| `engine/recorder.rs` (MP4/FLV) | | todo |
+| `engine/core.rs`: compositing thread | `engine/pipeline.zig`, `plan.zig`, `live.zig` | Linux, Windows: done, main canvas; vertical canvas, transitions, adaptive bitrate: todo |
+| `engine/compositor.rs` (Metal → NV12) | `engine/compositor.zig` (CPU, RGBA) | done on the CPU; a GPU path: todo |
+| `engine/devices.rs`, `capture.rs` | `engine/capture.zig`, `ffmpeg.zig` | Linux: x11grab, v4l2; Windows: gdigrab, dshow; macOS: todo |
+| `engine/video_encoder.rs` (VideoToolbox) | `engine/ffmpeg.zig` | libx264, h264_vaapi (Linux), h264_mf (Windows); HEVC: todo |
+| `engine/audio.rs` (mixer, AAC) | `engine/ffmpeg.zig` | PulseAudio mic and system audio (Linux), DirectShow mic (Windows), mixed by ffmpeg; meters: todo |
+| `engine/recorder.rs` (MP4/FLV) | `engine/pipeline.zig` (`Recorder`) | FLV of the stream's packets done; MP4 and a separate quality: todo |
 | `engine/browser.rs` (offscreen WKWebView) | | todo |
 | `engine/segment.rs` (Vision background removal) | | todo |
 | `engine/enhanced.rs` (Twitch Enhanced Broadcasting) | | todo |
 | `twitch/`, `youtube/`, `oauth.rs` (sign-in, APIs, chat) | | todo |
 | `obs_import.rs` | | todo |
 | `update.rs` | | todo (myzig's `updater` plugin) |
+
+## Linux and Windows
+
+There, ffmpeg does what Midulive's macOS frameworks do, as child processes
+(no C is linked):
+
+| Step | Runs in | What |
+|---|---|---|
+| Capture | one ffmpeg per source (`capture.zig`) | RGBA frames at the source's box size, on its stdout |
+| Compositing | a Zig thread (`pipeline.zig`) | the scene's layers, back to front, paced at the frame rate |
+| Encoding | one ffmpeg (`ffmpeg.encoderArgs`) | RGBA on stdin plus audio inputs, FLV (H.264, AAC) on stdout |
+| Packets | a Zig thread (`flv_reader.zig`) | metadata replaced with myobs's, headers kept for late joiners |
+| Sending | a Zig thread per destination (`output.zig`) | RTMP or RTMPS, reconnecting with backoff |
+| Recording | the packet thread (`Recorder`) | the same packets into an FLV file, no second encode |
+
+`backend.detect` turns the sources on at startup when `ffmpeg -version`
+runs (`MYOBS_FFMPEG` names another ffmpeg). `MYOBS_FAKE_CAPTURE=1` replaces
+devices with test patterns and silence, for machines without a display.
+Limits:
+
+- Linux captures X11 only. Under Wayland, x11grab sees XWayland windows;
+  the PipeWire screencast portal is todo.
+- Windows needs the microphone's DirectShow name (`ffmpeg -list_devices
+  true -f dshow -i dummy`); system audio is todo.
+- Countdown, chat and web page sources are drawn in the preview but not in
+  the stream yet.
+- Destinations on the vertical canvas wait for its compositor.
 
 ## What is next, in order
 
@@ -66,9 +93,10 @@ Done means ported and tested; todo means not started.
    be ported and tested like `flv.zig`.
 4. **Twitch and YouTube**: OAuth, Helix, Data API and chat need only HTTP
    and WebSockets; myzig's `fetch` and `websocket` plugins cover them.
-5. **Linux and Windows backends**: PipeWire's screencast portal, V4L2 and
+5. **Native Linux and Windows backends** in place of ffmpeg, one piece at a
+   time behind the same interfaces: PipeWire's screencast portal and
    VA-API through `dlopen` on Linux; Windows.Graphics.Capture and Media
    Foundation through COM on Windows.
 
-Until a backend exists, its sources show a placeholder, and Go live and
-Record explain that the platform has no encoder yet.
+On macOS, until its backend exists, captured sources show a placeholder,
+and Go live and Record explain that there is no encoder yet.

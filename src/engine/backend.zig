@@ -1,8 +1,10 @@
-//! What this platform's backend can do. midulive's capture, compositing and
-//! encoding are macOS frameworks (ScreenCaptureKit, AVFoundation, Metal,
-//! VideoToolbox, AudioToolbox); their ports land here one by one, and a
-//! platform without one says so, as myzig's features do.
+//! What this platform's backend can do. On Linux and Windows, capture and
+//! encoding are ffmpeg processes (`pipeline.zig`): `detect` turns them on
+//! when ffmpeg runs. midulive's macOS frameworks (ScreenCaptureKit,
+//! VideoToolbox, ...) are not ported, so macOS has none yet.
+const std = @import("std");
 const builtin = @import("builtin");
+const ffmpeg = @import("ffmpeg.zig");
 
 pub const Capabilities = struct {
     screen_capture: bool = false,
@@ -10,12 +12,50 @@ pub const Capabilities = struct {
     camera: bool = false,
     microphone: bool = false,
     system_audio: bool = false,
-    /// H.264/HEVC and AAC encoding, which streaming and recording need.
+    /// H.264 and AAC encoding, which streaming and recording need.
     encoder: bool = false,
     browser_source: bool = false,
 };
 
-/// Nothing is ported yet on any platform: see docs/PORTING.md.
-pub const capabilities: Capabilities = switch (builtin.os.tag) {
-    else => .{},
-};
+/// Nothing until `detect`: tests and headless checks see none.
+pub var capabilities: Capabilities = .{};
+/// The ffmpeg `detect` found.
+pub var ffmpeg_path: []const u8 = "ffmpeg";
+/// Test patterns and silence in place of devices (`MYOBS_FAKE_CAPTURE=1`):
+/// for checks on machines without a display, camera or microphone.
+pub var fake_capture = false;
+/// Where recordings go when the settings name no folder.
+pub var videos_dir: []const u8 = "";
+
+/// Looks for ffmpeg and the display. `gpa` keeps the strings it finds.
+pub fn detect(gpa: std.mem.Allocator, io: std.Io, env: *const std.process.Environ.Map) void {
+    const home = env.get(if (builtin.os.tag == .windows) "USERPROFILE" else "HOME") orelse "";
+    if (home.len > 0) videos_dir = std.fs.path.join(gpa, &.{ home, "Videos" }) catch "";
+    const os = ffmpeg.Os.native();
+    if (os == .other) return;
+    ffmpeg_path = gpa.dupe(u8, ffmpeg.exe(env)) catch return;
+    if (!ffmpeg.available(gpa, io, ffmpeg_path)) return;
+    var c: Capabilities = .{ .encoder = true, .camera = true, .microphone = true };
+    switch (os) {
+        .linux => {
+            // x11grab: X11, or XWayland's windows under Wayland.
+            if (env.get("DISPLAY")) |d| if (d.len > 0) {
+                ffmpeg.x11_display = gpa.dupe(u8, d) catch d;
+                c.screen_capture = true;
+                c.window_capture = true;
+            };
+            c.system_audio = true;
+        },
+        .windows => {
+            c.screen_capture = true;
+            c.window_capture = true;
+        },
+        .other => {},
+    }
+    if (env.get("MYOBS_FAKE_CAPTURE")) |v| if (std.mem.eql(u8, v, "1")) {
+        fake_capture = true;
+        c.screen_capture = true;
+        c.window_capture = true;
+    };
+    capabilities = c;
+}

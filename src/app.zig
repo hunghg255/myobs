@@ -6,6 +6,8 @@ const ui = myzig.ui;
 const t = @import("config/types.zig");
 const Profile = @import("config/profile.zig").Profile;
 const Session = @import("engine/session.zig").Session;
+const Live = @import("engine/live.zig").Live;
+const DestState = @import("engine/session.zig").DestState;
 
 pub const version = "0.1.0";
 
@@ -26,6 +28,8 @@ pub const App = struct {
     dir: ?std.Io.Dir = null,
     selected_source: u64 = 0,
     session: Session = .{},
+    /// The pipeline feeding the session (Linux and Windows).
+    live: Live,
     toasts: ui.Toasts = .{},
     drag: ?Drag = null,
     /// Milliseconds of a monotonic clock, set each frame (the elapsed times).
@@ -69,10 +73,11 @@ pub const App = struct {
     duration_box: ui.SelectState = .{},
 
     pub fn init(gpa: std.mem.Allocator, io: std.Io) App {
-        return .{ .gpa = gpa, .io = io, .profile = .init(gpa) };
+        return .{ .gpa = gpa, .io = io, .profile = .init(gpa), .live = .{ .gpa = gpa, .io = io } };
     }
 
     pub fn deinit(a: *App) void {
+        a.live.deinit();
         a.profile.deinit();
     }
 
@@ -96,6 +101,11 @@ pub const App = struct {
         a.profile.save(a.io, dir) catch |e| {
             _ = a.toasts.add(.{ .title = "Could not save the profile", .description = @errorName(e), .kind = .@"error" });
         };
+    }
+
+    /// A destination's state: the sender's own while it runs.
+    pub fn destState(a: *App, id: u64) DestState {
+        return a.live.status(id) orelse a.session.status(id);
     }
 
     pub fn toastError(a: *App, title: []const u8) void {

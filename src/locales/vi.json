@@ -79,7 +79,7 @@
   "urlField": "URL",
   "minutes": "Phút",
   "notOnPlatform": "Chưa hỗ trợ trên nền tảng này",
-  "encoderMissing": "myobs chưa có bộ mã hoá video cho nền tảng này",
+  "encoderMissing": "Chưa có bộ mã hoá video: cài ffmpeg (Linux, Windows) hoặc đặt MYOBS_FFMPEG",
   "noEnabledDestinations": "Bật ít nhất một điểm phát có khoá phát",
   "tagline": "Phát trực tiếp mọi nơi cùng lúc.",
   "license": "Phần mềm tự do theo giấy phép GNU GPL v3.",
@@ -93,5 +93,9 @@
   "statusIdle": "Sẵn sàng",
   "statusConnecting": "Đang kết nối…",
   "statusLive": "Đang phát",
-  "statusError": "Lỗi"
+  "statusError": "Lỗi",
+  "streamFailed": "Không thể phát trực tiếp",
+  "recordFailed": "Không thể bắt đầu ghi",
+  "windowField": "Cửa sổ (id X11 lấy từ xwininfo, hoặc tiêu đề trên Windows)",
+  "cameraField": "Camera (/dev/video0, hoặc tên DirectShow)"
 }

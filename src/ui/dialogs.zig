@@ -30,6 +30,8 @@ fn valueCaption(k: t.SourceKind.Tag) ?[]const u8 {
         .image, .video => L.text(.pathField),
         .browser => L.text(.urlField),
         .countdown => L.text(.minutes),
+        .window => L.text(.windowField),
+        .camera => L.text(.cameraField),
         else => null,
     };
 }
@@ -72,8 +74,9 @@ fn addSource(a: *App, c: *ui.Context) void {
 pub fn kindOf(k: t.SourceKind.Tag, value: []const u8) t.SourceKind {
     return switch (k) {
         .display => .{ .display = .{} },
-        .window => .{ .window = .{} },
-        .camera => .{ .camera = .{} },
+        // An X11 window id (`xwininfo`) on Linux, a title on Windows.
+        .window => .{ .window = .{ .window_id = std.fmt.parseInt(u32, value, 0) catch 0, .title = value } },
+        .camera => .{ .camera = .{ .device_id = value } },
         .image => .{ .image = .{ .path = value } },
         .video => .{ .video = .{ .path = value } },
         .color => .{ .color = .{ .rgb = parseRgb(value) orelse 0x1E1E2E } },

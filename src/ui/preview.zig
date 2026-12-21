@@ -123,7 +123,8 @@ pub fn captured(kind: t.SourceKind) bool {
         .window => cap.window_capture,
         .camera => cap.camera,
         .browser => cap.browser_source,
-        .image, .video => false,
+        // ffmpeg reads files where it encodes.
+        .image, .video => cap.encoder,
         else => true,
     };
 }

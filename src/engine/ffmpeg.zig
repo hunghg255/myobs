@@ -1,0 +1,314 @@
+//! ffmpeg as the capture and encoding backend of Linux and Windows: the
+//! command lines for each source and for the encoder, built here as pure
+//! functions (tested for both systems from any one), and the process.
+const std = @import("std");
+const builtin = @import("builtin");
+const t = @import("../config/types.zig");
+
+pub const Os = enum {
+    linux,
+    windows,
+    other,
+
+    pub fn native() Os {
+        return switch (builtin.os.tag) {
+            .linux => .linux,
+            .windows => .windows,
+            else => .other,
+        };
+    }
+};
+
+/// The ffmpeg to run: `MYOBS_FFMPEG`, else `ffmpeg` on the PATH.
+pub fn exe(environ: ?*const std.process.Environ.Map) []const u8 {
+    if (environ) |env| if (env.get("MYOBS_FFMPEG")) |p| if (p.len > 0) return p;
+    return if (builtin.os.tag == .windows) "ffmpeg.exe" else "ffmpeg";
+}
+
+/// Whether `ffmpeg -version` runs.
+pub fn available(gpa: std.mem.Allocator, io: std.Io, path: []const u8) bool {
+    const r = std.process.run(gpa, io, .{ .argv = &.{ path, "-hide_banner", "-version" } }) catch return false;
+    gpa.free(r.stdout);
+    gpa.free(r.stderr);
+    return r.term == .exited and r.term.exited == 0;
+}
+
+/// The X display captures read (`DISPLAY`), set at startup.
+pub var x11_display: []const u8 = ":0.0";
+
+/// Arguments built in an arena.
+pub const Args = struct {
+    list: std.ArrayList([]const u8) = .empty,
+    arena: std.mem.Allocator,
+
+    pub fn add(a: *Args, items: []const []const u8) !void {
+        try a.list.appendSlice(a.arena, items);
+    }
+
+    pub fn fmt(a: *Args, comptime f: []const u8, args: anytype) !void {
+        try a.list.append(a.arena, try std.fmt.allocPrint(a.arena, f, args));
+    }
+};
+
+/// What a capture reads, when ffmpeg can read it on `os`; null when not.
+/// `fake` replaces live devices with ffmpeg's test pattern (selftests).
+pub fn sourceInput(a: *Args, os: Os, kind: t.SourceKind, fps: u32, fake: bool) !bool {
+    const live = switch (kind) {
+        .display, .window, .camera => true,
+        else => false,
+    };
+    if (live and fake) {
+        // `-re`: a test pattern comes at the frame rate, as a device does.
+        try a.add(&.{ "-re", "-f", "lavfi", "-i" });
+        try a.fmt("testsrc2=size=1280x720:rate={d}", .{fps});
+        return true;
+    }
+    switch (kind) {
+        .display => switch (os) {
+            .linux => {
+                try a.add(&.{ "-f", "x11grab", "-draw_mouse" });
+                try a.add(&.{if (kind.display.show_cursor) "1" else "0"});
+                try a.add(&.{"-framerate"});
+                try a.fmt("{d}", .{fps});
+                try a.add(&.{ "-i", x11_display });
+            },
+            .windows => {
+                try a.add(&.{ "-f", "gdigrab", "-draw_mouse" });
+                try a.add(&.{if (kind.display.show_cursor) "1" else "0"});
+                try a.add(&.{"-framerate"});
+                try a.fmt("{d}", .{fps});
+                try a.add(&.{ "-i", "desktop" });
+            },
+            .other => return false,
+        },
+        .window => |w| switch (os) {
+            .windows => {
+                if (w.title.len == 0) return false;
+                try a.add(&.{ "-f", "gdigrab", "-framerate" });
+                try a.fmt("{d}", .{fps});
+                try a.add(&.{"-i"});
+                try a.fmt("title={s}", .{w.title});
+            },
+            .linux => {
+                if (w.window_id == 0) return false;
+                try a.add(&.{ "-f", "x11grab", "-window_id" });
+                try a.fmt("0x{x}", .{w.window_id});
+                try a.add(&.{"-framerate"});
+                try a.fmt("{d}", .{fps});
+                try a.add(&.{ "-i", x11_display });
+            },
+            .other => return false,
+        },
+        .camera => |cam| switch (os) {
+            .linux => try a.add(&.{ "-f", "v4l2", "-i", if (cam.device_id.len > 0) cam.device_id else "/dev/video0" }),
+            .windows => {
+                if (cam.device_id.len == 0) return false;
+                try a.add(&.{ "-f", "dshow", "-i" });
+                try a.fmt("video={s}", .{cam.device_id});
+            },
+            .other => return false,
+        },
+        .image => |img| {
+            if (img.path.len == 0) return false;
+            try a.add(&.{ "-i", img.path });
+        },
+        .video => |v| {
+            if (v.path.len == 0) return false;
+            try a.add(&.{"-re"});
+            if (v.looping) try a.add(&.{ "-stream_loop", "-1" });
+            try a.add(&.{ "-i", v.path });
+        },
+        .text => |tx| {
+            try a.add(&.{ "-f", "lavfi", "-i" });
+            try a.fmt("color=c=black@0.0:s=16x16,format=rgba,drawtext=text='{s}':fontsize={d}:fontcolor=0x{x:0>6}{s}", .{
+                try escapeDrawtext(a.arena, tx.text), @as(u32, @intFromFloat(@max(tx.size, 4))), tx.rgb, fontFile(os),
+            });
+        },
+        else => return false,
+    }
+    return true;
+}
+
+fn fontFile(os: Os) []const u8 {
+    return if (os == .windows) ":fontfile='C\\:/Windows/Fonts/segoeui.ttf'" else "";
+}
+
+/// Text for drawtext, between single quotes in a filter graph.
+pub fn escapeDrawtext(arena: std.mem.Allocator, s: []const u8) ![]const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    for (s) |ch| switch (ch) {
+        '\'' => try out.appendSlice(arena, "\u{2019}"),
+        '\\', ':', '%', ',', ';', '[', ']', '=' => {
+            try out.append(arena, '\\');
+            try out.append(arena, ch);
+        },
+        '\n', '\r' => try out.append(arena, ' '),
+        else => try out.append(arena, ch),
+    };
+    return out.items;
+}
+
+/// A capture: `input` scaled to `w`×`h` RGBA frames on stdout. Text is
+/// drawn once (a still), as images are.
+pub fn captureArgs(a: *Args, os: Os, path: []const u8, kind: t.SourceKind, w: u32, h: u32, fps: u32, crop: t.Crop, fake: bool) !bool {
+    try a.add(&.{ path, "-hide_banner", "-loglevel", "error", "-nostdin" });
+    if (!try sourceInput(a, os, kind, fps, fake)) return false;
+    const still = kind == .image or kind == .text;
+    try a.add(&.{"-vf"});
+    if (kind == .text) {
+        // The canvas grows to the text: pad then crop to the box.
+        try a.fmt("pad={d}:{d}:0:0:color=black@0.0,crop={d}:{d}:0:0", .{ @max(w, 16), @max(h, 16), w, h });
+    } else {
+        const cl: u32 = @intFromFloat(@max(crop.left, 0));
+        const ct: u32 = @intFromFloat(@max(crop.top, 0));
+        const cr: u32 = @intFromFloat(@max(crop.right, 0));
+        const cb: u32 = @intFromFloat(@max(crop.bottom, 0));
+        try a.fmt("crop=iw-{d}:ih-{d}:{d}:{d},scale={d}:{d}:flags=bilinear,fps={d}", .{ cl + cr, ct + cb, cl, ct, w, h, fps });
+    }
+    if (still) try a.add(&.{ "-frames:v", "1" });
+    try a.add(&.{ "-an", "-f", "rawvideo", "-pix_fmt", "rgba", "pipe:1" });
+    return true;
+}
+
+pub const EncoderPlan = struct {
+    width: u32,
+    height: u32,
+    fps: u32,
+    out: t.OutputSettings,
+    audio: t.AudioSettings,
+    os: Os,
+    /// No live audio devices: silence (selftests, machines without them).
+    silent: bool = false,
+    /// /dev/dri/renderD128 exists (VA-API).
+    vaapi: bool = false,
+};
+
+/// The encoder: RGBA frames on stdin, the audio devices, FLV on stdout.
+pub fn encoderArgs(a: *Args, path: []const u8, p: EncoderPlan) !void {
+    try a.add(&.{ path, "-hide_banner", "-loglevel", "error" });
+    if (p.out.encoder == .h264_hardware and p.os == .linux and p.vaapi) try a.add(&.{ "-vaapi_device", "/dev/dri/renderD128" });
+    // Frames are stamped as they arrive, so a late compositor drops or
+    // repeats frames rather than drifting from the audio.
+    try a.add(&.{ "-use_wallclock_as_timestamps", "1", "-f", "rawvideo", "-pix_fmt", "rgba", "-s" });
+    try a.fmt("{d}x{d}", .{ p.width, p.height });
+    try a.add(&.{"-r"});
+    try a.fmt("{d}", .{p.fps});
+    try a.add(&.{ "-i", "pipe:0" });
+
+    // Audio: each live input at its volume, mixed; silence without any.
+    var inputs: u32 = 0;
+    var filter: std.ArrayList(u8) = .empty;
+    const au = p.audio;
+    const want_mic = au.mic_enabled and !au.mic_muted and !p.silent;
+    const want_sys = au.system_enabled and !au.system_muted and !p.silent and p.os == .linux;
+    if (want_mic and (p.os == .linux or au.mic_device != null)) {
+        inputs += 1;
+        switch (p.os) {
+            .linux => try a.add(&.{ "-f", "pulse", "-i", au.mic_device orelse "default" }),
+            else => {
+                try a.add(&.{ "-f", "dshow", "-i" });
+                try a.fmt("audio={s}", .{au.mic_device.?});
+            },
+        }
+        try filter.print(a.arena, "[{d}:a]volume={d:.2}[a{d}];", .{ inputs, au.mic_volume, inputs });
+    }
+    if (want_sys) {
+        inputs += 1;
+        try a.add(&.{ "-f", "pulse", "-i", "@DEFAULT_MONITOR@" });
+        try filter.print(a.arena, "[{d}:a]volume={d:.2}[a{d}];", .{ inputs, au.system_volume, inputs });
+    }
+    if (inputs == 0) {
+        try a.add(&.{ "-re", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo" });
+        try a.add(&.{ "-map", "0:v", "-map", "1:a" });
+    } else {
+        for (1..inputs + 1) |i| try filter.print(a.arena, "[a{d}]", .{i});
+        try filter.print(a.arena, "amix=inputs={d}:normalize=0:dropout_transition=0[aout]", .{inputs});
+        try a.add(&.{ "-filter_complex", filter.items, "-map", "0:v", "-map", "[aout]" });
+    }
+
+    const kbps = p.out.video_bitrate_kbps;
+    const gop = p.fps * @max(p.out.keyframe_interval_sec, 1);
+    switch (videoEncoder(p)) {
+        .x264 => {
+            try a.add(&.{ "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-pix_fmt", "yuv420p", "-profile:v" });
+            try a.add(&.{@tagName(p.out.profile)});
+        },
+        .vaapi => try a.add(&.{ "-vf", "format=nv12,hwupload", "-c:v", "h264_vaapi" }),
+        .mf => try a.add(&.{ "-pix_fmt", "nv12", "-c:v", "h264_mf", "-hw_encoding", "1" }),
+    }
+    try a.add(&.{ "-fps_mode", "cfr", "-r" });
+    try a.fmt("{d}", .{p.fps});
+    try a.add(&.{"-b:v"});
+    try a.fmt("{d}k", .{kbps});
+    if (p.out.rate_control == .cbr) {
+        try a.add(&.{"-maxrate"});
+        try a.fmt("{d}k", .{kbps});
+    }
+    try a.add(&.{"-bufsize"});
+    try a.fmt("{d}k", .{kbps * 2});
+    try a.add(&.{"-g"});
+    try a.fmt("{d}", .{gop});
+    try a.add(&.{ "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a" });
+    try a.fmt("{d}k", .{p.out.audio_bitrate_kbps});
+    // `-shortest`: closing the frames' pipe ends the stream, though audio
+    // inputs never end.
+    try a.add(&.{ "-shortest", "-f", "flv", "-flvflags", "no_duration_filesize", "pipe:1" });
+}
+
+pub const VideoEncoder = enum { x264, vaapi, mf };
+
+/// Hardware where the system has a known one, else x264. HEVC streaming
+/// is not offered yet: it encodes H.264.
+pub fn videoEncoder(p: EncoderPlan) VideoEncoder {
+    if (p.out.encoder == .h264_software) return .x264;
+    return switch (p.os) {
+        .linux => if (p.vaapi) .vaapi else .x264,
+        .windows => .mf,
+        .other => .x264,
+    };
+}
+
+const testing = std.testing;
+
+fn joined(a: *Args) ![]const u8 {
+    return std.mem.join(a.arena, " ", a.list.items);
+}
+
+test "captures per system" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var a: Args = .{ .arena = arena.allocator() };
+    try testing.expect(try captureArgs(&a, .linux, "ffmpeg", .{ .display = .{} }, 640, 360, 30, .{}, false));
+    const lin = try joined(&a);
+    try testing.expect(std.mem.indexOf(u8, lin, "-f x11grab -draw_mouse 1 -framerate 30 -i :0.0") != null);
+    try testing.expect(std.mem.indexOf(u8, lin, "scale=640:360") != null);
+    try testing.expect(std.mem.endsWith(u8, lin, "-f rawvideo -pix_fmt rgba pipe:1"));
+    var w: Args = .{ .arena = arena.allocator() };
+    try testing.expect(try captureArgs(&w, .windows, "ffmpeg.exe", .{ .display = .{ .show_cursor = false } }, 640, 360, 30, .{}, false));
+    try testing.expect(std.mem.indexOf(u8, try joined(&w), "-f gdigrab -draw_mouse 0 -framerate 30 -i desktop") != null);
+    var cam: Args = .{ .arena = arena.allocator() };
+    try testing.expect(!try captureArgs(&cam, .windows, "ffmpeg", .{ .camera = .{} }, 64, 64, 30, .{}, false));
+}
+
+test "the encoder mixes audio and picks the encoder" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var a: Args = .{ .arena = arena.allocator() };
+    try encoderArgs(&a, "ffmpeg", .{ .width = 1280, .height = 720, .fps = 30, .out = .{ .encoder = .h264_software }, .audio = .{}, .os = .linux });
+    const s = try joined(&a);
+    try testing.expect(std.mem.indexOf(u8, s, "-f pulse -i default -f pulse -i @DEFAULT_MONITOR@") != null);
+    try testing.expect(std.mem.indexOf(u8, s, "amix=inputs=2") != null);
+    try testing.expect(std.mem.indexOf(u8, s, "-c:v libx264") != null);
+    try testing.expect(std.mem.indexOf(u8, s, "-g 60") != null);
+    var b: Args = .{ .arena = arena.allocator() };
+    try encoderArgs(&b, "ffmpeg", .{ .width = 1280, .height = 720, .fps = 30, .out = .{}, .audio = .{}, .os = .windows });
+    const w = try joined(&b);
+    try testing.expect(std.mem.indexOf(u8, w, "anullsrc") != null);
+    try testing.expect(std.mem.indexOf(u8, w, "h264_mf") != null);
+}
+
+test "drawtext escaping" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    try testing.expectEqualStrings("a\\:b\\,c’d", try escapeDrawtext(arena.allocator(), "a:b,c'd"));
+}

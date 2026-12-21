@@ -59,7 +59,7 @@ fn destination(a: *App, c: *ui.Context, d: *t.Destination) bool {
     ui.text(c, d.name, .{ .size = 13, .weight = .semibold });
     ui.textf(c, .{ .size = 11, .color = th.muted }, "{s} · {s}", .{ d.platform.label(), if (d.canvas == .main) L.text(.horizontal) else L.text(.vertical) });
     ui.end(c);
-    if (a.session.streaming) stateBadge(c, a.session.status(d.id));
+    if (a.session.streaming) stateBadge(c, a.destState(d.id));
     if (ui.toggle(c, "", &d.enabled)) a.commit();
     c.end();
     if (it.clicked and !a.session.streaming) {

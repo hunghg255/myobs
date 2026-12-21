@@ -21,9 +21,14 @@ Go live everywhere at once: a streaming studio in Zig, ported from
 - An RTMP and RTMPS publisher in Zig (handshake, AMF0, FLV, Enhanced RTMP
   multitrack), tested against a server on the loopback.
 
-Capture and encoding are not ported yet: captured sources show a
-placeholder, and Go live and Record say so. See
-[docs/PORTING.md](docs/PORTING.md) for the status and the plan.
+- On Linux and Windows: go live and record. ffmpeg captures the screen,
+  windows and cameras and encodes H.264 and AAC; myobs composites the
+  scene, sends to every destination at once (reconnecting when one drops)
+  and records the same stream to FLV.
+
+macOS capture and encoding are not ported yet: there, captured sources
+show a placeholder. See [docs/PORTING.md](docs/PORTING.md) for the status,
+the limits and the plan.
 
 ## Build
 
@@ -39,6 +44,22 @@ zig build -Dtarget=x86_64-windows-gnu   # Windows, from any machine
 ```
 
 On Linux the app needs GTK 3 at run time. macOS builds need the macOS SDK.
+
+To stream or record, install ffmpeg (on the `PATH`, or set
+`MYOBS_FFMPEG` to its path):
+
+| System | Install | Captures |
+|---|---|---|
+| Linux | `sudo apt install ffmpeg` | X11 screen and windows, V4L2 cameras, PulseAudio or PipeWire-Pulse audio |
+| Windows | `winget install ffmpeg` | the desktop and windows by title, DirectShow cameras and microphones |
+
+Try the pipeline without a display or devices:
+
+```sh
+MYOBS_FAKE_CAPTURE=1 zig-out/bin/myobs --myzig-snapshot=/tmp/rec.png --myzig-script="click:Record;live:4;click:Stop recording;live:1"
+```
+
+The recording lands in `~/Videos` (or the folder in Settings).
 
 Check the window without showing it:
 
