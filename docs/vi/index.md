@@ -4,7 +4,7 @@ layout: home
 hero:
   name: myobs
   text: Phát trực tiếp lên mọi nơi cùng lúc
-  tagline: Studio livestream viết bằng Zig. Một luồng phát gửi tới YouTube, Twitch, Kick, TikTok và mọi máy chủ RTMP, khung ngang và khung dọc cùng lúc. Dưới 2 MB, chạy trên Linux và Windows.
+  tagline: Studio livestream viết bằng Zig. Một luồng phát gửi tới YouTube, Twitch, Kick, TikTok và mọi máy chủ RTMP, khung ngang và khung dọc cùng lúc. Khoảng 2 MB, chạy trên Linux và Windows.
   image:
     src: /logo.svg
     alt: Logo myobs

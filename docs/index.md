@@ -4,7 +4,7 @@ layout: home
 hero:
   name: myobs
   text: Go live everywhere at once
-  tagline: A streaming studio in Zig. One stream, sent to YouTube, Twitch, Kick, TikTok and any RTMP server, horizontal and vertical at the same time. Under 2 MB, on Linux and Windows.
+  tagline: A streaming studio in Zig. One stream, sent to YouTube, Twitch, Kick, TikTok and any RTMP server, horizontal and vertical at the same time. About 2 MB, on Linux and Windows.
   image:
     src: /logo.svg
     alt: The myobs logo
