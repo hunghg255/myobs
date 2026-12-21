@@ -30,6 +30,8 @@ pub const Live = struct {
     /// The audio the main encoder sends: what it started with, then the
     /// volumes and mutes `setAudio` changes where ffmpeg can.
     audio: t.AudioSettings = .{},
+    /// What "Chat" sources show.
+    chat: ?*@import("../chat/model.zig").Chat = null,
 
     pub fn deinit(l: *Live) void {
         for (&l.runs) |*r| stop(r);
@@ -49,7 +51,7 @@ pub const Live = struct {
         if (r.pipeline) |p| return p;
         const plan = try Plan.build(l.gpa, cfg, scene, canvas);
         defer plan.deinit(l.gpa);
-        const p = try Pipeline.start(l.gpa, l.io, Plan.settings(cfg, canvas), plan, .{ .ffmpeg = backend.ffmpeg_path, .fake = backend.fake_capture, .levels = if (canvas == .main) l.levels else null, .live_volume = backend.capabilities.live_volume });
+        const p = try Pipeline.start(l.gpa, l.io, Plan.settings(cfg, canvas), plan, .{ .ffmpeg = backend.ffmpeg_path, .fake = backend.fake_capture, .levels = if (canvas == .main) l.levels else null, .live_volume = backend.capabilities.live_volume, .chat = l.chat });
         if (canvas == .main) l.audio = cfg.audio;
         r.* = .{ .pipeline = p, .plan_hash = hashPlan(plan), .scene_id = if (scene) |sc| sc.id else 0 };
         return p;

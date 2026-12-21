@@ -16,9 +16,13 @@ cảnh.
 | Màu | myobs | myobs | `#RRGGBB` |
 | Chữ | ffmpeg drawtext | ffmpeg drawtext | nội dung chữ |
 | Đếm ngược | ffmpeg drawtext | ffmpeg drawtext | số phút |
+| Chat | myobs | myobs | không cần: lấy chat của panel bên |
 
-Nguồn chat và trang web hiện trong preview nhưng chưa có trong luồng
-phát. Xem [tiến độ port](../../PORTING.md).
+- Âm thanh của video được trộn vào luồng phát, trừ khi nguồn bị tắt tiếng.
+- Nguồn chat vẽ các tin nhắn mới nhất, tin mới ở dưới cùng, trên nền
+  trong suốt.
+- Nguồn trang web hiện trong preview nhưng chưa có trong luồng phát.
+  Xem [tiến độ port](../../PORTING.md).
 
 ## Trên canvas
 

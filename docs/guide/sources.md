@@ -15,9 +15,13 @@ A scene is a list of sources, drawn back to front. Switch scenes from the
 | Color | myobs | myobs | `#RRGGBB` |
 | Text | ffmpeg drawtext | ffmpeg drawtext | the text |
 | Countdown | ffmpeg drawtext | ffmpeg drawtext | minutes |
+| Chat | myobs | myobs | nothing: the chat of the side panel |
 
-Chat and web page sources show in the preview but are not in the stream
-yet. See [the porting status](../PORTING.md).
+- A video's sound is mixed into the stream unless the source is muted.
+- The chat source draws the latest messages, newest at the bottom, over
+  a transparent background.
+- Web page sources show in the preview but are not in the stream yet.
+  See [the porting status](../PORTING.md).
 
 ## On the canvas
 

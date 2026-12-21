@@ -219,6 +219,21 @@ pub fn captureArgs(a: *Args, os: Os, path: []const u8, kind: t.SourceKind, w: u3
     return true;
 }
 
+/// A second output for a video file's sound: PCM to the aux mixer's input
+/// on `port` (`aux_audio.zig`).
+pub fn videoAudioArgs(a: *Args, port: u16) !void {
+    try a.add(&.{ "-map", "0:a:0", "-vn", "-f", "f32le", "-ar", "48000", "-ac", "2" });
+    try a.fmt("tcp://127.0.0.1:{d}", .{port});
+}
+
+/// Whether the file at `file` has a sound track, as ffmpeg reads it.
+pub fn fileHasAudio(gpa: std.mem.Allocator, io: std.Io, path: []const u8, file: []const u8) bool {
+    const r = std.process.run(gpa, io, .{ .argv = &.{ path, "-hide_banner", "-nostdin", "-i", file } }) catch return false;
+    defer gpa.free(r.stdout);
+    defer gpa.free(r.stderr);
+    return std.mem.indexOf(u8, r.stderr, ": Audio:") != null;
+}
+
 var unused_inputs: @import("audio_args.zig").Inputs = .{ .first = 1 };
 
 pub const EncoderPlan = struct {
@@ -234,6 +249,8 @@ pub const EncoderPlan = struct {
     tones: bool = false,
     /// Set to the measured inputs, in the order of the meters' channels.
     meter_channels: *@import("audio_args.zig").Inputs = &unused_inputs,
+    /// The aux mixer's port: the sound of video files, as one more input.
+    aux_port: ?u16 = null,
     /// The loopback port of an `azmq` filter that takes volume changes
     /// while the encoder runs; null where ffmpeg has none.
     control_port: ?u16 = null,
@@ -258,7 +275,16 @@ pub fn encoderArgs(a: *Args, path: []const u8, p: EncoderPlan) !void {
     const aa = @import("audio_args.zig");
     var in: aa.Inputs = .{ .first = 1 };
     if (!p.silent) in = try aa.addInputs(a, .{ .audio = p.audio, .os = p.os, .fake = p.tones, .keep_muted = p.control_port != null }, 1);
-    if (in.len == 0) {
+    // The aux input (videos' sound) comes after the devices.
+    const aux_index = in.first + in.len;
+    if (p.aux_port) |port| {
+        try a.add(&.{ "-f", "f32le", "-ar", "48000", "-ac", "2", "-i" });
+        try a.fmt("tcp://127.0.0.1:{d}", .{port});
+    }
+    if (in.len == 0 and p.aux_port != null) {
+        try a.add(&.{ "-map", "0:v", "-map" });
+        try a.fmt("{d}:a", .{aux_index});
+    } else if (in.len == 0) {
         try a.add(&.{ "-re", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo" });
         try a.add(&.{ "-map", "0:v", "-map", "1:a" });
     } else {
@@ -273,7 +299,9 @@ pub fn encoderArgs(a: *Args, path: []const u8, p: EncoderPlan) !void {
             try filter.print(a.arena, "volume@{t}={d:.3}[a{d}];", .{ ch, g[@intFromEnum(ch)], i });
         }
         for (0..in.len) |i| try filter.print(a.arena, "[a{d}]", .{i});
-        try filter.print(a.arena, "amix=inputs={d}:normalize=0:dropout_transition=0[aout]", .{in.len});
+        const n = in.len + @intFromBool(p.aux_port != null);
+        if (p.aux_port != null) try filter.print(a.arena, "[{d}:a]", .{aux_index});
+        try filter.print(a.arena, "amix=inputs={d}:normalize=0:dropout_transition=0[aout]", .{n});
         try a.add(&.{ "-filter_complex", filter.items, "-map", "0:v", "-map", "[aout]" });
     }
     p.meter_channels.* = in;

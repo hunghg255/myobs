@@ -44,11 +44,17 @@ Done means ported and tested; todo means not started.
 | `engine/video_encoder.rs` (VideoToolbox) | `engine/ffmpeg.zig` | libx264, h264_vaapi (Linux), h264_mf (Windows); HEVC: todo |
 | `engine/audio.rs` (mixer, AAC) | `engine/ffmpeg.zig` | PulseAudio mic and system audio (Linux), DirectShow mic (Windows), mixed by ffmpeg; meters from ffmpeg's `astats` (`engine/levels.zig`, `audio_args.zig`, `audio_monitor.zig`); volume and mute change while live through ffmpeg's `azmq` (`zmq.zig`, `volume_control.zig`) |
 | `engine/recorder.rs` (MP4/FLV) | `engine/recorder.zig` | done: the stream's packets into fragmented MP4 or FLV; a separate recording quality: todo |
+| chat source | `ui/chat_feed_view.zig`, `engine/chat_feed.zig` | done: drawn by `ui.Tester` on a thread, alpha from a black and a white pass |
+| video sources' sound | `engine/aux_audio.zig` | done: each video's ffmpeg sends PCM over loopback TCP, summed and paced into the encoder |
+| `engine/voice.rs` (high-pass, compressor, limiter, clip warning) | | todo |
+| `history.rs` (undo, redo), keyboard shortcuts | | todo |
+| `logging.rs`, `selftest.rs` | | todo |
+| Twitch alerts source | | todo |
 | `engine/browser.rs` (offscreen WKWebView) | | todo |
 | `engine/segment.rs` (Vision background removal) | | todo |
 | `engine/enhanced.rs` (Twitch Enhanced Broadcasting) | | todo |
 | `oauth.rs` | `accounts/oauth.zig` | done: one renewal per token generation |
-| `twitch/api.rs` (device flow, Helix) | `accounts/twitch.zig`, `jobs.zig` | sign-in, stream key, title and category, badge pictures; moderation commands and raids: todo |
+| `twitch/api.rs` (device flow, Helix) | `accounts/twitch.zig`, `jobs.zig` | sign-in, stream key, title and category, badge pictures, moderation through Helix (raids included) |
 | `twitch/chat.rs` (IRC) | `chat/irc.zig` | read (anonymous or signed in), send, reconnect, emotes and badges (`chat/emotes.zig`, `pictures.zig`, `badges.zig`), deleted messages (CLEARCHAT, CLEARMSG); animated emotes and 7TV/BTTV: todo |
 | `twitch/commands.rs`, `run_command` | `chat/commands.zig`, `accounts/twitch_mod.zig`, `chat/moderation.zig` | every command, suggestions with Tab, a message's menu (delete, timeout, ban); on the channel read, as its moderator |
 | `youtube/api.rs`, `pkce.rs` | `accounts/youtube.zig` | PKCE sign-in on 127.0.0.1, channel, stream key, live broadcast; viewer counts: todo |
@@ -80,8 +86,7 @@ Limits:
   the PipeWire screencast portal is todo.
 - Windows needs the microphone's DirectShow name (`ffmpeg -list_devices
   true -f dshow -i dummy`); system audio is todo.
-- Chat and web page sources are drawn in the preview but not in the
-  stream yet.
+- Web page sources are drawn in the preview but not in the stream yet.
 - The vertical canvas runs a second encoder and its own captures: about
   twice the CPU while both are live. On Windows, two encoders may not
   both open the same DirectShow microphone.
@@ -99,7 +104,7 @@ Limits:
    a GPU path per platform and the CPU renderer as the reference in tests.
 3. **Recording**: the MP4 muxer of `recorder.rs` is platform-free and can
    be ported and tested like `flv.zig`.
-4. **Twitch and YouTube, the rest**: moderation commands, viewer counts,
+4. **Twitch and YouTube, the rest**: viewer counts,
    YouTube's quota budget, animated emotes.
 5. **Native Linux and Windows backends** in place of ffmpeg, one piece at a
    time behind the same interfaces: PipeWire's screencast portal and

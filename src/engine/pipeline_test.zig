@@ -85,7 +85,7 @@ test "text and countdowns are drawn by ffmpeg at the box's size" {
         .{ .countdown = .{ .duration_secs = 90, .style = .{ .size = 40, .prefix = "Start: " } } },
     };
     for (kinds) |kind| {
-        const cap = (try Capture.start(gpa, io, exe, 1, kind, 240, 60, 10, .{}, false)).?;
+        const cap = (try Capture.start(gpa, io, exe, 1, kind, 240, 60, 10, .{}, false, null)).?;
         defer cap.destroy();
         var waited: u32 = 0;
         while (waited < 50) : (waited += 1) {

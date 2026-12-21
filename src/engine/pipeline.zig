@@ -11,6 +11,7 @@ const flv_reader = @import("flv_reader.zig");
 const ffmpeg = @import("ffmpeg.zig");
 const comp = @import("compositor.zig");
 const Capture = @import("capture.zig").Capture;
+const Feed = @import("chat_feed.zig").Feed;
 const output = @import("output.zig");
 const Recorder = @import("recorder.zig").Recorder;
 const levels_mod = @import("levels.zig");
@@ -29,6 +30,8 @@ pub const Options = struct {
     levels: ?*levels_mod.Levels = null,
     /// ffmpeg has `azmq`: volumes and mutes change while it runs.
     live_volume: bool = false,
+    /// The chat that "Chat" sources show; without it they stay empty.
+    chat: ?*@import("../chat/model.zig").Chat = null,
 };
 
 pub const Pipeline = struct {
@@ -45,6 +48,8 @@ pub const Pipeline = struct {
     layers_mutex: Io.Mutex = .init,
     layers: std.ArrayList(comp.Layer) = .empty,
     captures: std.ArrayList(*Capture) = .empty,
+    /// "Chat" sources, drawn offscreen.
+    feeds: std.ArrayList(*Feed) = .empty,
     // Where packets go.
     sinks_mutex: Io.Mutex = .init,
     fanout: output.Fanout,
@@ -63,6 +68,8 @@ pub const Pipeline = struct {
     /// Reads the encoder's stderr: the meters' levels and its errors.
     stderr_thread: ?std.Thread = null,
     meter_inputs: audio_args.Inputs = .{ .first = 1 },
+    /// The sound of video files, into the encoder.
+    mixer: ?*@import("aux_audio.zig").Mixer = null,
     /// Sends volume changes to the encoder, with `live_volume`.
     control: ?volume_control.Control = null,
 
@@ -74,6 +81,8 @@ pub const Pipeline = struct {
         var args: ffmpeg.Args = .{ .arena = arena.allocator() };
         var inputs: audio_args.Inputs = .{ .first = 1 };
         const port: ?u16 = if (opts.live_volume) zmq.freePort(io) catch null else null;
+        const mixer = try @import("aux_audio.zig").Mixer.start(gpa, io);
+        errdefer mixer.destroy();
         try ffmpeg.encoderArgs(&args, opts.ffmpeg, .{
             .width = plan.width,
             .height = plan.height,
@@ -85,6 +94,7 @@ pub const Pipeline = struct {
             .vaapi = opts.vaapi,
             .meter_channels = &inputs,
             .control_port = port,
+            .aux_port = mixer.port,
         });
         p.* = .{
             .gpa = gpa,
@@ -98,6 +108,7 @@ pub const Pipeline = struct {
             .frame = try gpa.alloc(u8, @as(usize, plan.width) * plan.height * 4),
             .fanout = .{ .gpa = gpa },
             .meter_inputs = inputs,
+            .mixer = mixer,
         };
         errdefer gpa.free(p.frame);
         p.encoder = try std.process.spawn(io, .{
@@ -137,7 +148,10 @@ pub const Pipeline = struct {
         if (p.stderr_thread) |th| th.join();
         _ = p.encoder.wait(p.io) catch {};
         for (p.captures.items) |c| c.destroy();
+        if (p.mixer) |m| m.destroy();
         p.captures.deinit(p.gpa);
+        for (p.feeds.items) |f| f.destroy();
+        p.feeds.deinit(p.gpa);
         p.layers.deinit(p.gpa);
         p.fanout.deinit();
         if (p.recorder) |*r| r.close(p.io);
@@ -176,14 +190,21 @@ pub const Pipeline = struct {
         if (transition.durationMs() > 0 and p.from.len == 0) p.from = try p.gpa.alloc(u8, p.frame.len);
         var next: std.ArrayList(*Capture) = .empty;
         defer next.deinit(p.gpa);
+        var next_feeds: std.ArrayList(*Feed) = .empty;
+        defer next_feeds.deinit(p.gpa);
         var layers: std.ArrayList(comp.Layer) = .empty;
         errdefer layers.deinit(p.gpa);
         for (plan.sources) |s| {
             var layer: comp.Layer = .{ .x = s.x, .y = s.y, .w = s.w, .h = s.h, .opacity = s.opacity };
             if (s.kind == .color) {
                 layer.fill = s.kind.color.rgb;
+            } else if (s.kind == .chat_feed) {
+                const chat = p.opts.chat orelse continue;
+                const f = p.takeFeed(s) orelse try Feed.start(p.gpa, p.io, s.id, chat, s.kind.chat_feed, s.w, s.h);
+                try next_feeds.append(p.gpa, f);
+                layer.slot = &f.slot;
             } else {
-                const cap = p.takeCapture(s) orelse try Capture.start(p.gpa, p.io, p.opts.ffmpeg, s.id, s.kind, s.w, s.h, p.fps, s.crop, p.opts.fake) orelse continue;
+                const cap = p.takeCapture(s) orelse try Capture.start(p.gpa, p.io, p.opts.ffmpeg, s.id, s.kind, s.w, s.h, p.fps, s.crop, p.opts.fake, p.mixer) orelse continue;
                 try next.append(p.gpa, cap);
                 layer.slot = &cap.slot;
             }
@@ -197,10 +218,22 @@ pub const Pipeline = struct {
         }
         std.mem.swap(std.ArrayList(comp.Layer), &p.layers, &layers);
         std.mem.swap(std.ArrayList(*Capture), &p.captures, &next);
+        std.mem.swap(std.ArrayList(*Feed), &p.feeds, &next_feeds);
         p.layers_mutex.unlock(p.io);
         layers.deinit(p.gpa);
         // What is left in `next` now is the old captures no layer uses.
         for (next.items) |c| c.destroy();
+        for (next_feeds.items) |f| f.destroy();
+    }
+
+    fn takeFeed(p: *Pipeline, s: plan_mod.Source) ?*Feed {
+        for (p.feeds.items, 0..) |f, i| {
+            if (f.id == s.id and f.slot.w == s.w and f.slot.h == s.h and std.meta.eql(f.style, s.kind.chat_feed)) {
+                _ = p.feeds.swapRemove(i);
+                return f;
+            }
+        }
+        return null;
     }
 
     fn takeCapture(p: *Pipeline, s: plan_mod.Source) ?*Capture {

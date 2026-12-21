@@ -91,11 +91,11 @@ fn sourceBox(a: *App, c: *ui.Context, canvas: t.Canvas, s: *t.Source, scale: f32
         a.selected_source = s.id;
         a.drag = .{ .source = s.id, .canvas = canvas, .mouse = c.input.mouse, .x = r.x, .y = r.y, .w = r.w, .h = r.h, .scale = scale };
     } else if (it.clicked) a.selected_source = s.id;
-    content(c, s.*, scale);
+    content(a, c, s.*, scale);
     if (selected and !s.locked) canvas_drag.handle(a, c, canvas, s.id, r, scale);
 }
 
-fn content(c: *ui.Context, s: t.Source, scale: f32) void {
+fn content(a: *App, c: *ui.Context, s: t.Source, scale: f32) void {
     const th = c.theme;
     switch (s.kind) {
         .color => {},
@@ -106,7 +106,13 @@ fn content(c: *ui.Context, s: t.Source, scale: f32) void {
             const txt = std.fmt.bufPrint(&buf, "{s}{d:0>2}:{d:0>2}", .{ cd.style.prefix, secs / 60, secs % 60 }) catch "";
             ui.text(c, txt, .{ .size = @max(cd.style.size * scale, 4), .color = rgb(cd.style.rgb), .weight = .bold, .mono = true });
         },
-        .chat_feed => |cf| ui.text(c, "💬 Chat", .{ .size = @max(cf.size * scale, 4), .color = rgb(cf.rgb) }),
+        .chat_feed => |cf| {
+            const feed = @import("chat_feed_view.zig");
+            const msgs = a.hub.chat.latest(c.alloc(), feed.max_messages) catch &.{};
+            if (msgs.len == 0) {
+                ui.text(c, "💬 Chat", .{ .size = @max(cf.size * scale, 4), .color = rgb(cf.rgb) });
+            } else feed.draw(c, msgs, cf, scale);
+        },
         else => {
             const label_size = std.math.clamp(14 * scale * 2, 8, 14);
             ui.column(c, .{ .align_items = .center, .gap = 4, .padding = .all(4) });

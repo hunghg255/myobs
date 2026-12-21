@@ -20,6 +20,7 @@ pub fn main(init: std.process.Init) !void {
     var state = App.init(gpa, io);
     defer state.deinit();
     state.live.levels = &state.levels;
+    state.live.chat = &state.hub.chat;
     const dir_path = try myzig.appPath(gpa, .config, "myobs");
     defer gpa.free(dir_path);
     var dir = try std.Io.Dir.cwd().openDir(io, dir_path, .{});
@@ -77,6 +78,9 @@ test {
     _ = @import("engine/audio_monitor.zig");
     _ = @import("engine/zmq.zig");
     _ = @import("chat/commands.zig");
+    _ = @import("engine/chat_feed.zig");
+    _ = @import("engine/aux_audio.zig");
+    _ = @import("engine/media_test.zig");
     _ = @import("chat/moderation.zig");
     _ = @import("accounts/twitch_mod.zig");
     _ = @import("engine/volume_control.zig");
