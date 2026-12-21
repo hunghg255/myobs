@@ -24,6 +24,8 @@ pub var ffmpeg_path: []const u8 = "ffmpeg";
 /// Test patterns and silence in place of devices (`MYOBS_FAKE_CAPTURE=1`):
 /// for checks on machines without a display, camera or microphone.
 pub var fake_capture = false;
+/// OBS Studio's settings folder, for importing its scenes; null if unknown.
+pub var obs_dir: ?[]const u8 = null;
 /// Where recordings go when the settings name no folder.
 pub var videos_dir: []const u8 = "";
 
@@ -32,6 +34,7 @@ pub var videos_dir: []const u8 = "";
 pub fn detect(gpa: std.mem.Allocator, io: std.Io, env: *const std.process.Environ.Map) void {
     const home = env.get(if (builtin.os.tag == .windows) "USERPROFILE" else "HOME") orelse "";
     if (home.len > 0) videos_dir = std.fs.path.join(gpa, &.{ home, "Videos" }) catch "";
+    obs_dir = @import("../config/obs_files.zig").defaultDir(gpa, env, builtin.os.tag);
     const os = ffmpeg.Os.native();
     if (os == .other) return;
     ffmpeg_path = gpa.dupe(u8, ffmpeg.exe(env)) catch return;

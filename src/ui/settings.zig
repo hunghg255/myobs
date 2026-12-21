@@ -65,6 +65,12 @@ fn general(a: *App, c: *ui.Context) bool {
         changed = true;
     }
     if (ui.toggle(c, L.text(.checkUpdates), &cfg.check_updates)) changed = true;
+    caption(c, L.text(.importObs));
+    ui.text(c, L.text(.importObsHint), .{ .size = 12, .color = c.theme.muted, .wrap = true });
+    if (ui.button(c, L.text(.importObsButton), .{ .size = 12, .icon = @import("icons.zig").n("folder-open"), .disabled = a.session.streaming or a.session.recording }).clicked) {
+        importObs(a);
+        c.changed = true;
+    }
     return changed;
 }
 
@@ -138,4 +144,22 @@ fn output(a: *App, c: *ui.Context) bool {
         changed = true;
     }
     return changed;
+}
+
+/// Adds OBS's active scene collection to the profile, and says how it went.
+fn importObs(a: *App) void {
+    const backend = @import("../engine/backend.zig");
+    const dir = backend.obs_dir orelse return a.toastError(L.text(.importObsNone));
+    var arena: std.heap.ArenaAllocator = .init(a.gpa);
+    defer arena.deinit();
+    const coll = @import("../config/obs_files.zig").readActive(arena.allocator(), a.io, dir) catch
+        return a.toastError(L.text(.importObsNone));
+    const r = @import("../config/obs_import.zig").import(&a.profile, arena.allocator(), coll.json, coll.base) catch |e| {
+        _ = a.toasts.add(.{ .title = L.text(.importObsFailed), .description = @errorName(e), .kind = .@"error", .timeout = 6 });
+        return;
+    };
+    a.commit();
+    var buf: [128]u8 = undefined;
+    const msg = std.fmt.bufPrint(&buf, "{d} scenes, {d} sources ({d} skipped)", .{ r.scenes, r.sources, r.skipped }) catch "";
+    _ = a.toasts.add(.{ .title = L.text(.importObsDone), .description = msg, .kind = .success, .timeout = 6 });
 }

@@ -62,3 +62,22 @@ Chạy headless, không mở cửa sổ, cũng được:
 MYOBS_FAKE_CAPTURE=1 zig-out/bin/myobs --myzig-snapshot=/tmp/rec.png \
   --myzig-script="click:Record;live:4;click:Stop recording;live:1"
 ```
+
+## Chuyển từ OBS Studio sang
+
+**Settings → General → Import scenes** thêm các scene trong bộ scene
+đang dùng của OBS, giữ vị trí, tỉ lệ, khung và vùng cắt như bên OBS, co
+cho vừa canvas của myobs. myobs tìm cấu hình OBS ở `~/.config/obs-studio`
+(Linux) hoặc `%APPDATA%\obs-studio` (Windows).
+
+| Nguồn trong OBS | Nguồn trong myobs |
+|---|---|
+| Screen Capture (XSHM, PipeWire), Display Capture | Màn hình |
+| Window Capture (Xcomposite, PipeWire, Windows) | Cửa sổ |
+| Video Capture Device (V4L2, DirectShow) | Camera |
+| Image, Media Source | Ảnh, Video |
+| Color Source, Text (FreeType 2, GDI+) | Màu, Chữ |
+| Browser | Trang web |
+
+Bộ lọc, scene lồng nhau và nguồn từ plugin sẽ bị bỏ qua; thông báo sẽ
+cho biết bỏ qua bao nhiêu nguồn.

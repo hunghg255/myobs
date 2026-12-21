@@ -60,3 +60,22 @@ The same works headlessly, without a window:
 MYOBS_FAKE_CAPTURE=1 zig-out/bin/myobs --myzig-snapshot=/tmp/rec.png \
   --myzig-script="click:Record;live:4;click:Stop recording;live:1"
 ```
+
+## Coming from OBS Studio
+
+**Settings → General → Import scenes** adds the scenes of OBS's active
+scene collection, at OBS's positions, scales, bounds and crops, fitted to
+myobs's canvas. myobs looks for OBS's settings in `~/.config/obs-studio`
+(Linux) or `%APPDATA%\obs-studio` (Windows).
+
+| OBS source | myobs source |
+|---|---|
+| Screen Capture (XSHM, PipeWire), Display Capture | Screen |
+| Window Capture (Xcomposite, PipeWire, Windows) | Window |
+| Video Capture Device (V4L2, DirectShow) | Camera |
+| Image, Media Source | Image, Video |
+| Color Source, Text (FreeType 2, GDI+) | Color, Text |
+| Browser | Web page |
+
+Filters, nested scenes and plugin sources are skipped; the toast says how
+many.

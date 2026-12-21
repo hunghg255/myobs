@@ -107,5 +107,11 @@
   "noDestinationsTitle": "Chưa có điểm phát nào",
   "encoderReady": "Bộ mã hoá sẵn sàng (ffmpeg)",
   "encoderNone": "Chưa có bộ mã hoá: hãy cài ffmpeg",
-  "recordFormat": "Định dạng file ghi"
+  "recordFormat": "Định dạng file ghi",
+  "importObs": "Nhập từ OBS Studio",
+  "importObsHint": "Thêm các scene trong bộ scene đang dùng của OBS, giữ nguyên vị trí các nguồn. Bộ lọc và nguồn từ plugin sẽ bị bỏ qua.",
+  "importObsButton": "Nhập scene",
+  "importObsNone": "Không tìm thấy cấu hình của OBS Studio",
+  "importObsFailed": "Không nhập được từ OBS",
+  "importObsDone": "Đã nhập từ OBS"
 }

@@ -48,7 +48,7 @@ Done means ported and tested; todo means not started.
 | `engine/segment.rs` (Vision background removal) | | todo |
 | `engine/enhanced.rs` (Twitch Enhanced Broadcasting) | | todo |
 | `twitch/`, `youtube/`, `oauth.rs` (sign-in, APIs, chat) | | todo |
-| `obs_import.rs` | | todo |
+| `obs_import.rs` | `config/obs_import.zig`, `obs_files.zig` | scenes and sources with their placement, from OBS on Linux, Windows and macOS; profile, encoder, destinations and audio levels: todo |
 | `update.rs` | | todo (myzig's `updater` plugin) |
 
 ## Linux and Windows

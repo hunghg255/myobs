@@ -135,5 +135,11 @@
   "noDestinationsTitle": "No destinations yet",
   "encoderReady": "Encoder ready (ffmpeg)",
   "encoderNone": "No encoder: install ffmpeg",
-  "recordFormat": "Recording format"
+  "recordFormat": "Recording format",
+  "importObs": "Import from OBS Studio",
+  "importObsHint": "Adds the scenes of OBS's active scene collection, with their sources' positions. Filters and plugin sources are skipped.",
+  "importObsButton": "Import scenes",
+  "importObsNone": "OBS Studio's settings were not found",
+  "importObsFailed": "Could not import from OBS",
+  "importObsDone": "Imported from OBS"
 }

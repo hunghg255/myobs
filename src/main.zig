@@ -71,6 +71,8 @@ test {
     _ = @import("engine/recorder.zig");
     _ = @import("config/geometry.zig");
     _ = @import("config/profile.zig");
+    _ = @import("config/obs_import.zig");
+    _ = @import("config/obs_files.zig");
     _ = @import("i18n.zig");
     _ = @import("ui/dialogs.zig");
     _ = @import("ui/tests.zig");

@@ -107,5 +107,11 @@
   "noDestinationsTitle": "Aún no hay destinos",
   "encoderReady": "Codificador listo (ffmpeg)",
   "encoderNone": "Sin codificador: instala ffmpeg",
-  "recordFormat": "Formato de grabación"
+  "recordFormat": "Formato de grabación",
+  "importObs": "Importar de OBS Studio",
+  "importObsHint": "Añade las escenas de la colección activa de OBS, con la posición de sus fuentes. Los filtros y las fuentes de plugins se omiten.",
+  "importObsButton": "Importar escenas",
+  "importObsNone": "No se encontraron los ajustes de OBS Studio",
+  "importObsFailed": "No se pudo importar de OBS",
+  "importObsDone": "Importado de OBS"
 }
