@@ -67,6 +67,10 @@ pub fn defaultRect(kind: t.SourceKind, cw: f32, ch: f32) Rect {
             const w = @round(cw * 0.28);
             break :blk .{ .x = cw - w - 32, .y = 32, .w = w, .h = @round(ch * 0.6) };
         },
+        .alerts => blk: {
+            const w = @round(@min(cw * 0.9, 900));
+            break :blk .{ .x = @round((cw - w) / 2), .y = @round(ch * 0.08), .w = w, .h = @round(@min(ch * 0.3, 320)) };
+        },
         else => .{ .x = 0, .y = 0, .w = cw, .h = ch },
     };
 }

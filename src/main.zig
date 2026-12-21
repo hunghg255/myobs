@@ -26,6 +26,7 @@ pub fn main(init: std.process.Init) !void {
     defer state.deinit();
     state.live.levels = &state.levels;
     state.live.chat = &state.hub.chat;
+    state.live.alerts = &state.hub.alerts;
     const dir_path = try myzig.appPath(gpa, .config, "myobs");
     defer gpa.free(dir_path);
     var dir = try std.Io.Dir.cwd().openDir(io, dir_path, .{});
@@ -98,6 +99,7 @@ fn selftest(init: std.process.Init) !void {
 
 test {
     _ = @import("logging.zig");
+    _ = @import("chat/alerts.zig");
     _ = @import("selftest.zig");
     _ = @import("engine/amf.zig");
     _ = @import("engine/flv.zig");

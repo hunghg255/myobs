@@ -249,6 +249,16 @@ pub const ChatFeed = struct {
     gap: f32 = 8,
 };
 
+/// The "Alerts" source: Twitch's subs, gifts, raids and cheers, one at a
+/// time, as a card in the middle of its box.
+pub const Alerts = struct {
+    size: f32 = 36,
+    rgb: u32 = 0xFFFFFF,
+    accent_rgb: u32 = 0x9146FF,
+    bg_rgb: u32 = 0x18181B,
+    bg_opacity: f32 = 0.9,
+};
+
 pub const SourceKind = union(enum) {
     display: struct { display_id: u32 = 0, show_cursor: bool = true, uuid: ?[]const u8 = null },
     window: struct { window_id: u32 = 0, title: []const u8 = "" },
@@ -263,6 +273,8 @@ pub const SourceKind = union(enum) {
     chat_feed: ChatFeed,
     /// A web page (overlays, alerts), loaded only while seen.
     browser: BrowserSource,
+    /// Twitch's alerts (`chat/alerts.zig`).
+    alerts: Alerts,
 
     pub const Tag = std.meta.Tag(SourceKind);
 };

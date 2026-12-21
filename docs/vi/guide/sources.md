@@ -17,12 +17,35 @@ cảnh.
 | Chữ | ffmpeg drawtext | ffmpeg drawtext | nội dung chữ |
 | Đếm ngược | ffmpeg drawtext | ffmpeg drawtext | số phút |
 | Chat | myobs | myobs | không cần: lấy chat của panel bên |
+| Thông báo | myobs | myobs | không cần: thông báo của Twitch, lấy từ chat |
 
 - Âm thanh của video được trộn vào luồng phát, trừ khi nguồn bị tắt tiếng.
 - Nguồn chat vẽ các tin nhắn mới nhất, tin mới ở dưới cùng, trên nền
   trong suốt.
 - Nguồn trang web hiện trong preview nhưng chưa có trong luồng phát.
   Xem [tiến độ port](../../PORTING.md).
+
+## Thông báo (alerts)
+
+Nguồn **Thông báo** hiện các thông báo của Twitch dưới dạng một thẻ, từng
+cái một, mỗi cái 6 giây, hiện dần lên rồi mờ dần đi. Giữa hai thông báo,
+nguồn để trống.
+
+| Thông báo | Sự kiện Twitch |
+|---|---|
+| Ada vừa đăng ký! | đăng ký mới |
+| Ada đã đăng ký 7 tháng! | gia hạn đăng ký, kèm số tháng |
+| Bo tặng một lượt đăng ký cho Cy! | tặng một lượt đăng ký |
+| Bo tặng 5 lượt đăng ký! | tặng hàng loạt, hiện một lần chứ không phải mỗi lượt một lần |
+| Dee đang raid cùng 42 người xem! | raid |
+| Eve đã cheer 100 bits! | cheer |
+
+- Thông báo lấy từ chat Twitch, nên chat phải đang kết nối (tab **Chat**
+  của panel bên). Đọc ẩn danh là đủ.
+- Thông báo chờ trong một hàng đợi 32 cái. Cái nào tới khi đang có cái
+  khác hiện thì chờ tới lượt.
+- Lượt follow không có thông báo: Twitch không gửi follow qua chat.
+- Nút chuông ở dòng của nguồn gửi một thông báo thử, lần lượt từng loại.
 
 ## Trên canvas
 

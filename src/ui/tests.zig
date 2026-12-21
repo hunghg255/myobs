@@ -96,3 +96,20 @@ test "a drag on the canvas moves the source" {
     try testing.expect(s.x > before + 100);
     try testing.expect(a.drag == null);
 }
+
+test "an Alerts source shows a test alert in the preview" {
+    const a = try fixture();
+    defer done(a);
+    const scene = a.profile.cfg.active_scene;
+    const id = try a.profile.addSource(scene, "Alerts", .{ .alerts = .{} });
+    a.selected_source = id;
+    var tr: ui.Tester = undefined;
+    try tr.init(testing.allocator, .init(a, main_view.view), .{ .width = 1360, .height = 860 });
+    defer tr.deinit();
+    try testing.expect(!tr.containsText("subscribed"));
+    // The bell in the source's row sends one.
+    a.hub.alerts.push(@import("../chat/alerts.zig").sample(0));
+    tr.frame();
+    try testing.expect(tr.hasText("Ada subscribed!"));
+    try testing.expect(tr.hasText("Hello from the test alert!"));
+}

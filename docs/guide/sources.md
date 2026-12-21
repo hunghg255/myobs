@@ -16,12 +16,34 @@ A scene is a list of sources, drawn back to front. Switch scenes from the
 | Text | ffmpeg drawtext | ffmpeg drawtext | the text |
 | Countdown | ffmpeg drawtext | ffmpeg drawtext | minutes |
 | Chat | myobs | myobs | nothing: the chat of the side panel |
+| Alerts | myobs | myobs | nothing: Twitch's alerts, from the chat |
 
 - A video's sound is mixed into the stream unless the source is muted.
 - The chat source draws the latest messages, newest at the bottom, over
   a transparent background.
 - Web page sources show in the preview but are not in the stream yet.
   See [the porting status](../PORTING.md).
+
+## Alerts
+
+The **Alerts** source shows Twitch's alerts as a card, one at a time,
+for 6 seconds each, fading in and out. Between alerts it is empty.
+
+| Alert | Twitch's event |
+|---|---|
+| Ada subscribed! | a new sub |
+| Ada subscribed for 7 months! | a resub, with the months |
+| Bo gifted a sub to Cy! | one gifted sub |
+| Bo gifted 5 subs! | a gift bomb, shown once, not once per gift |
+| Dee is raiding with 42 viewers! | a raid |
+| Eve cheered 100 bits! | a cheer |
+
+- Alerts come from the Twitch chat, so the chat must be connected
+  (**Chat** tab of the side panel). Reading anonymously is enough.
+- Alerts wait in a queue of 32. Those that come in while one shows wait
+  their turn.
+- Follows are not alerted: Twitch does not send them in the chat.
+- The bell in the source's row sends a test alert, each kind in turn.
 
 ## On the canvas
 

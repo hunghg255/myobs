@@ -85,6 +85,7 @@ pub fn kindOf(k: t.SourceKind.Tag, value: []const u8) t.SourceKind {
         .countdown => .{ .countdown = .{ .duration_secs = 60 * (std.fmt.parseInt(u64, value, 10) catch 5) } },
         .chat_feed => .{ .chat_feed = .{} },
         .browser => .{ .browser = .{ .url = value } },
+        .alerts => .{ .alerts = .{} },
     };
 }
 

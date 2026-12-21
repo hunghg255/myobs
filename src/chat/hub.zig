@@ -18,6 +18,8 @@ pub const Hub = struct {
     gpa: std.mem.Allocator,
     io: Io,
     chat: model.Chat,
+    /// Twitch's subs, gifts, raids and cheers, for "Alerts" sources.
+    alerts: @import("alerts.zig").Queue,
     /// Emotes, emojis and badges, by URL.
     pictures: Pictures,
     /// Twitch's badge pictures for the channel read.
@@ -29,7 +31,7 @@ pub const Hub = struct {
     mod: moderation.Runner,
 
     pub fn init(gpa: std.mem.Allocator, io: Io) Hub {
-        return .{ .gpa = gpa, .io = io, .chat = .init(gpa, io), .pictures = .init(gpa, io), .badges = .init(gpa, io), .mod = .{ .gpa = gpa, .io = io } };
+        return .{ .gpa = gpa, .io = io, .chat = .init(gpa, io), .alerts = .init(io), .pictures = .init(gpa, io), .badges = .init(gpa, io), .mod = .{ .gpa = gpa, .io = io } };
     }
 
     pub fn deinit(h: *Hub) void {
@@ -57,7 +59,7 @@ pub const Hub = struct {
             const signed = accs.signedIn(.twitch) and login.len > 0;
             const channel = if (cfg.twitch_channel.len > 0) cfg.twitch_channel else if (signed) login else break :twitch;
             const token = if (signed) (accs.twitch.tokens.snapshot(a) catch break :twitch).access else "";
-            h.irc = Irc.start(h.gpa, h.io, &h.chat, .{ .channel = channel, .nick = if (signed) login else "", .token = token }) catch break :twitch;
+            h.irc = Irc.start(h.gpa, h.io, &h.chat, &h.alerts, .{ .channel = channel, .nick = if (signed) login else "", .token = token }) catch break :twitch;
             started += 1;
             // Badge pictures need Helix: signed in, with the app's id.
             if (signed) if (twitch_client_id) |cid|

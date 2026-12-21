@@ -49,7 +49,7 @@ Done means ported and tested; todo means not started.
 | `engine/voice.rs` (high-pass, compressor, limiter, clip warning) | `engine/voice.zig` | done: ffmpeg filters, switched while live through `azmq`; the clip warning on the meters |
 | `history.rs` (undo, redo), keyboard shortcuts | `config/history.zig`, `ui/shortcuts.zig` | done: scene snapshots as JSON, a drag as one step; 21 shortcuts |
 | `logging.rs`, `selftest.rs` | `logging.zig`, `selftest.zig` | done: a bounded queue written by a thread, rotated at 2 MB; `--selftest` streams and records through the chosen encoder |
-| Twitch alerts source | | todo |
+| Twitch alerts source | `chat/alerts.zig`, `ui/alert_view.zig` | done: subs, gifts, gift bombs, raids and cheers from USERNOTICE and bits, queued, drawn in the preview and the stream; follows (EventSub): todo |
 | `engine/browser.rs` (offscreen WKWebView) | | todo |
 | `engine/segment.rs` (Vision background removal) | | todo |
 | `engine/enhanced.rs` (Twitch Enhanced Broadcasting) | | todo |

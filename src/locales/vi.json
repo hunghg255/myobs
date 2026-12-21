@@ -210,5 +210,14 @@
   "chatDeleted": "Tin nhắn đã bị xóa",
   "chatMenuDelete": "Xóa tin nhắn",
   "chatMenuTimeout": "Tạm cấm 10 phút",
-  "chatMenuBan": "Cấm {who}"
+  "chatMenuBan": "Cấm {who}",
+  "srcAlerts": "Thông báo",
+  "alertSub": "{who} vừa đăng ký!",
+  "alertResub": "{who} đã đăng ký {n} tháng!",
+  "alertGift": "{who} tặng một lượt đăng ký cho {to}!",
+  "alertGiftBomb": "{who} tặng {n} lượt đăng ký!",
+  "alertRaid": "{who} đang raid cùng {n} người xem!",
+  "alertCheer": "{who} đã cheer {n} bits!",
+  "alertTest": "Thử thông báo",
+  "alertsPreview": "Thông báo"
 }

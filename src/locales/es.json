@@ -210,5 +210,14 @@
   "chatDeleted": "Mensaje eliminado",
   "chatMenuDelete": "Eliminar mensaje",
   "chatMenuTimeout": "Expulsar 10 minutos",
-  "chatMenuBan": "Banear a {who}"
+  "chatMenuBan": "Banear a {who}",
+  "srcAlerts": "Alertas",
+  "alertSub": "¡{who} se ha suscrito!",
+  "alertResub": "¡{who} lleva {n} meses suscrito!",
+  "alertGift": "¡{who} ha regalado una suscripción a {to}!",
+  "alertGiftBomb": "¡{who} ha regalado {n} suscripciones!",
+  "alertRaid": "¡{who} llega en raid con {n} espectadores!",
+  "alertCheer": "¡{who} ha enviado {n} bits!",
+  "alertTest": "Probar alerta",
+  "alertsPreview": "Alertas"
 }

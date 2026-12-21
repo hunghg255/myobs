@@ -122,6 +122,11 @@ fn sources(a: *App, c: *ui.Context) void {
                 target = s.id;
             }
         }
+        // An alert to see how the source looks: each kind in turn.
+        if (s.kind == .alerts and ui.button(c, "", .{ .variant = .ghost, .size = 11, .icon = ic.n("bell") }).clicked) {
+            a.hub.alerts.push(@import("../chat/alerts.zig").sample(a.test_alerts));
+            a.test_alerts +%= 1;
+        }
         if (ui.button(c, "", .{ .variant = .ghost, .size = 11, .icon = if (s.locked) ic.n("lock") else ic.n("lock-open") }).clicked) {
             s.locked = !s.locked;
             a.commit();
@@ -147,7 +152,7 @@ fn sources(a: *App, c: *ui.Context) void {
     addSourceMenu(a, c);
 }
 
-pub const kinds = [_]t.SourceKind.Tag{ .display, .window, .camera, .image, .video, .color, .text, .countdown, .chat_feed, .browser };
+pub const kinds = [_]t.SourceKind.Tag{ .display, .window, .camera, .image, .video, .color, .text, .countdown, .chat_feed, .alerts, .browser };
 
 pub fn kindLabel(k: t.SourceKind.Tag) []const u8 {
     return switch (k) {
@@ -160,6 +165,7 @@ pub fn kindLabel(k: t.SourceKind.Tag) []const u8 {
         .text => L.text(.srcText),
         .countdown => L.text(.srcCountdown),
         .chat_feed => L.text(.srcChatFeed),
+        .alerts => L.text(.srcAlerts),
         .browser => L.text(.srcBrowser),
     };
 }

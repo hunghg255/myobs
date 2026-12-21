@@ -11,7 +11,18 @@ const flv_reader = @import("flv_reader.zig");
 const ffmpeg = @import("ffmpeg.zig");
 const comp = @import("compositor.zig");
 const Capture = @import("capture.zig").Capture;
-const Feed = @import("chat_feed.zig").Feed;
+const chat_feed = @import("chat_feed.zig");
+const Feed = chat_feed.Feed;
+
+/// What a Chat or Alerts source draws; null for other sources, or when
+/// the pipeline has no chat (tests).
+fn feedContent(o: Options, kind: t.SourceKind) ?chat_feed.Content {
+    return switch (kind) {
+        .chat_feed => |st| .{ .chat = .{ .chat = o.chat orelse return null, .style = st } },
+        .alerts => |st| .{ .alerts = .{ .queue = o.alerts orelse return null, .style = st } },
+        else => null,
+    };
+}
 const output = @import("output.zig");
 const Recorder = @import("recorder.zig").Recorder;
 const levels_mod = @import("levels.zig");
@@ -32,6 +43,8 @@ pub const Options = struct {
     live_volume: bool = false,
     /// The chat that "Chat" sources show; without it they stay empty.
     chat: ?*@import("../chat/model.zig").Chat = null,
+    /// The alerts that "Alerts" sources show.
+    alerts: ?*@import("../chat/alerts.zig").Queue = null,
 };
 
 pub const Pipeline = struct {
@@ -198,9 +211,8 @@ pub const Pipeline = struct {
             var layer: comp.Layer = .{ .x = s.x, .y = s.y, .w = s.w, .h = s.h, .opacity = s.opacity };
             if (s.kind == .color) {
                 layer.fill = s.kind.color.rgb;
-            } else if (s.kind == .chat_feed) {
-                const chat = p.opts.chat orelse continue;
-                const f = p.takeFeed(s) orelse try Feed.start(p.gpa, p.io, s.id, chat, s.kind.chat_feed, s.w, s.h);
+            } else if (feedContent(p.opts, s.kind)) |content| {
+                const f = p.takeFeed(s, content) orelse try Feed.start(p.gpa, p.io, s.id, content, s.w, s.h);
                 try next_feeds.append(p.gpa, f);
                 layer.slot = &f.slot;
             } else {
@@ -226,9 +238,9 @@ pub const Pipeline = struct {
         for (next_feeds.items) |f| f.destroy();
     }
 
-    fn takeFeed(p: *Pipeline, s: plan_mod.Source) ?*Feed {
+    fn takeFeed(p: *Pipeline, s: plan_mod.Source, content: chat_feed.Content) ?*Feed {
         for (p.feeds.items, 0..) |f, i| {
-            if (f.id == s.id and f.slot.w == s.w and f.slot.h == s.h and std.meta.eql(f.style, s.kind.chat_feed)) {
+            if (f.id == s.id and f.slot.w == s.w and f.slot.h == s.h and std.meta.eql(f.content, content)) {
                 _ = p.feeds.swapRemove(i);
                 return f;
             }

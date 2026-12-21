@@ -65,6 +65,8 @@ pub const App = struct {
     /// The theme shown, easing to the one chosen.
     theme: ui.themes.Switcher = .{},
     drag: ?Drag = null,
+    /// How many test alerts were sent: the next is the next kind.
+    test_alerts: u8 = 0,
     /// Milliseconds of a monotonic clock, set each frame (the elapsed times).
     now_ms: i64 = 0,
 

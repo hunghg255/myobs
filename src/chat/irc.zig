@@ -101,6 +101,22 @@ pub fn message(l: Line, name_buf: []u8, arena: std.mem.Allocator) ?model.Message
     };
 }
 
+/// A USERNOTICE (a sub, a raid, an announcement) as a notice in the chat:
+/// Twitch's own wording (`system-msg`), then the user's message if any,
+/// in `buf`.
+pub fn usernotice(l: Line, buf: []u8) ?model.Message {
+    if (!std.mem.eql(u8, l.command, "USERNOTICE")) return null;
+    const sys = unescape(buf, l.tag("system-msg") orelse return null);
+    var n = sys.len;
+    const sep = " · ";
+    if (l.trailing.len > 0 and n + sep.len + l.trailing.len <= buf.len) {
+        @memcpy(buf[n..][0..sep.len], sep);
+        @memcpy(buf[n + sep.len ..][0..l.trailing.len], l.trailing);
+        n += sep.len + l.trailing.len;
+    }
+    return .{ .source = .twitch, .author = "", .text = buf[0..n] };
+}
+
 /// What a CLEARCHAT (a ban, a timeout, the chat cleared) or CLEARMSG
 /// (one message) deletes; null for other lines.
 pub fn deleted(l: Line) ?model.Deleted {
@@ -149,6 +165,8 @@ pub const Irc = struct {
     gpa: std.mem.Allocator,
     io: Io,
     chat: *model.Chat,
+    /// Where subs, gifts, raids and cheers go; null: not alerted.
+    alerts: ?*@import("alerts.zig").Queue = null,
     arena: std.heap.ArenaAllocator,
     cfg: Config,
     thread: std.Thread = undefined,
@@ -157,10 +175,10 @@ pub const Irc = struct {
     mutex: Io.Mutex = .init,
     conn: ?*Conn = null,
 
-    pub fn start(gpa: std.mem.Allocator, io: Io, chat: *model.Chat, cfg: Config) !*Irc {
+    pub fn start(gpa: std.mem.Allocator, io: Io, chat: *model.Chat, alerts_q: ?*@import("alerts.zig").Queue, cfg: Config) !*Irc {
         const i = try gpa.create(Irc);
         errdefer gpa.destroy(i);
-        i.* = .{ .gpa = gpa, .io = io, .chat = chat, .arena = .init(gpa), .cfg = undefined };
+        i.* = .{ .gpa = gpa, .io = io, .chat = chat, .alerts = alerts_q, .arena = .init(gpa), .cfg = undefined };
         errdefer i.arena.deinit();
         const a = i.arena.allocator();
         const chan = try std.ascii.allocLowerString(a, std.mem.trimStart(u8, cfg.channel, "#"));
@@ -272,6 +290,7 @@ pub const Irc = struct {
             try i.flush(c);
         }
         var name_buf: [128]u8 = undefined;
+        var notice_buf: [1024]u8 = undefined;
         var line_arena: std.heap.ArenaAllocator = .init(i.gpa);
         defer line_arena.deinit();
         while (!i.stopping.load(.acquire)) {
@@ -301,8 +320,11 @@ pub const Irc = struct {
                 return;
             } else if (deleted(l)) |d| {
                 i.chat.markDeleted(.twitch, d);
-            } else if (message(l, &name_buf, line_arena.allocator())) |m| {
-                i.chat.push(m);
+            } else {
+                if (@import("alerts.zig").fromLine(l)) |a| if (i.alerts) |q| q.push(a);
+                if (message(l, &name_buf, line_arena.allocator())) |m| {
+                    i.chat.push(m);
+                } else if (usernotice(l, &notice_buf)) |m| i.chat.push(m);
             }
         }
     }
@@ -357,7 +379,7 @@ test "reads and sends through a fake server" {
             var w = conn.writer(pio, &wb);
             // CAP, PASS, NICK, JOIN.
             for (0..4) |_| _ = try r.interface.takeDelimiterInclusive('\n');
-            try w.interface.writeAll(":ada!ada@ada JOIN #ada\r\nPING :tmi\r\n@color=#FF0000;display-name=Bob :bob!bob@bob PRIVMSG #ada :hi Ada\r\n");
+            try w.interface.writeAll(":ada!ada@ada JOIN #ada\r\nPING :tmi\r\n@color=#FF0000;display-name=Bob :bob!bob@bob PRIVMSG #ada :hi Ada\r\n@display-name=Dee;msg-id=raid;msg-param-displayName=Dee;msg-param-viewerCount=42;system-msg=42\\sraiders\\sfrom\\sDee :tmi.twitch.tv USERNOTICE #ada\r\n");
             try w.interface.flush();
             var n: usize = 0;
             for (0..2) |_| {
@@ -377,12 +399,13 @@ test "reads and sends through a fake server" {
     var peer = try io.concurrent(Peer.run, .{ &server, io, &got, &got_len });
     var chat: model.Chat = .init(gpa, io);
     defer chat.deinit();
-    const irc = try Irc.start(gpa, io, &chat, .{ .host = "127.0.0.1", .port = server.socket.address.getPort(), .tls = false, .channel = "#Ada", .nick = "Ada", .token = "tok" });
+    var alerts_q: @import("alerts.zig").Queue = .init(io);
+    const irc = try Irc.start(gpa, io, &chat, &alerts_q, .{ .host = "127.0.0.1", .port = server.socket.address.getPort(), .tls = false, .channel = "#Ada", .nick = "Ada", .token = "tok" });
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     var tries: usize = 0;
     while (tries < 400) : (tries += 1) {
-        if ((try chat.latest(arena.allocator(), 10)).len >= 2) break;
+        if ((try chat.latest(arena.allocator(), 10)).len >= 3) break;
         try Io.sleep(io, .fromMilliseconds(10), .awake);
     }
     try std.testing.expectEqual(model.Status.connected, chat.statusOf(.twitch));
@@ -390,7 +413,13 @@ test "reads and sends through a fake server" {
     const msgs = try chat.latest(arena.allocator(), 10);
     try std.testing.expectEqualStrings("Bob", msgs[1].author);
     try std.testing.expectEqualStrings("hi Ada", msgs[1].text);
-    try std.testing.expect(msgs[2].own);
+    // The raid: a notice in Twitch's words, and an alert.
+    try std.testing.expectEqualStrings("42 raiders from Dee", msgs[2].text);
+    try std.testing.expectEqualStrings("", msgs[2].author);
+    try std.testing.expect(msgs[3].own);
+    const shown = alerts_q.current(0).?;
+    try std.testing.expectEqual(@import("alerts.zig").Kind.raid, shown.alert.kind);
+    try std.testing.expectEqual(@as(u32, 42), shown.alert.n);
     tries = 0;
     while (tries < 400 and @atomicLoad(usize, &got_len, .acquire) == 0) : (tries += 1) try Io.sleep(io, .fromMilliseconds(10), .awake);
     irc.stop();

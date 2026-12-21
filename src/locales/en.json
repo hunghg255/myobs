@@ -238,5 +238,42 @@
   "chatDeleted": "Message deleted",
   "chatMenuDelete": "Delete message",
   "chatMenuTimeout": "Timeout for 10 minutes",
-  "chatMenuBan": "Ban {who}"
+  "chatMenuBan": "Ban {who}",
+  "srcAlerts": "Alerts",
+  "alertSub": "{who} subscribed!",
+  "alertResub": "{who} subscribed for {n} months!",
+  "@alertResub": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "alertGift": "{who} gifted a sub to {to}!",
+  "alertGiftBomb": "{who} gifted {n} subs!",
+  "@alertGiftBomb": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "alertRaid": "{who} is raiding with {n} viewers!",
+  "@alertRaid": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "alertCheer": "{who} cheered {n} bits!",
+  "@alertCheer": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "alertTest": "Test alert",
+  "alertsPreview": "Alerts"
 }

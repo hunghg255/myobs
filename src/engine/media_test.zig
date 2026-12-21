@@ -108,3 +108,49 @@ test "a Chat source is drawn into the stream" {
         gpa.free(r.stderr);
     }
 }
+
+test "an Alerts source is drawn into the stream" {
+    const gpa = std.testing.allocator;
+    const io = std.testing.io;
+    const exe = ffmpeg.exe(null);
+    if (!ffmpeg.available(gpa, io, exe)) return error.SkipZigTest;
+    @import("../ui/icons.zig").install();
+    const alerts = @import("../chat/alerts.zig");
+    var q: alerts.Queue = .init(io);
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var sources = [_]t.Source{
+        .{ .id = 1, .kind = .{ .color = .{ .rgb = 0x203040 } }, .w = 640, .h = 360 },
+        .{ .id = 2, .kind = .{ .alerts = .{ .size = 26 } }, .x = 40, .y = 40, .w = 560, .h = 220 },
+    };
+    const scene: t.Scene = .{ .sources = &sources };
+    var cfg: t.Config = .{};
+    cfg.video = .{ .width = 640, .height = 360, .fps = 15 };
+    cfg.output.encoder = .h264_software;
+    const plan = try Plan.build(gpa, cfg, &scene, .main);
+    defer plan.deinit(gpa);
+    const p = try Pipeline.start(gpa, io, cfg, plan, .{ .ffmpeg = exe, .fake = true, .alerts = &q });
+    try p.startRecording(tmp.dir, "out.flv");
+    q.push(alerts.sample(4));
+    // Two seconds in: the alert is fully shown.
+    var waited: u32 = 0;
+    while (p.packets.load(.monotonic) < 40 and waited < 100) : (waited += 1) try std.Io.sleep(io, .fromMilliseconds(100), .awake);
+    p.layers_mutex.lockUncancelable(io);
+    var lit: usize = 0;
+    var y: usize = 60;
+    while (y < 240) : (y += 1) for (60..580) |x| {
+        const px = p.frame[(y * 640 + x) * 4 ..][0..3];
+        // The card's border and icon: Twitch's purple; its text: white.
+        if (px[2] > 0xC0) lit += 1;
+    };
+    p.layers_mutex.unlock(io);
+    p.destroy();
+    try std.testing.expect(lit > 500);
+    if (std.c.getenv("MYOBS_ALERT_SHOT")) |shot| {
+        var ob: [128]u8 = undefined;
+        const out = try std.fmt.bufPrint(&ob, ".zig-cache/tmp/{s}/out.flv", .{tmp.sub_path});
+        const r = try std.process.run(gpa, io, .{ .argv = &.{ exe, "-y", "-loglevel", "error", "-sseof", "-0.5", "-i", out, "-frames:v", "1", std.mem.span(shot) } });
+        gpa.free(r.stdout);
+        gpa.free(r.stderr);
+    }
+}

@@ -1,8 +1,9 @@
-//! A "Chat" source in the stream: a thread draws the chat feed's view
-//! offscreen with myzig's CPU renderer (`ui.Tester`) whenever the chat
-//! changes, at most every `step_ms`, and publishes the frame to a slot for
-//! the compositor. Messages that arrive meanwhile come in together, as in
-//! midulive's `chat_feed.rs`.
+//! "Chat" and "Alerts" sources in the stream: a thread draws the source's
+//! view offscreen with myzig's CPU renderer (`ui.Tester`) whenever what it
+//! shows changes and publishes the frame to a slot for the compositor.
+//! The chat is drawn at most every `step_ms`: messages that arrive
+//! meanwhile come in together, as in midulive's `chat_feed.rs`. An alert
+//! is drawn at each step of its fades, and once while it shows.
 const std = @import("std");
 const Io = std.Io;
 const myzig = @import("myzig");
@@ -11,23 +12,48 @@ const t = @import("../config/types.zig");
 const model = @import("../chat/model.zig");
 const Slot = @import("compositor.zig").Slot;
 const view = @import("../ui/chat_feed_view.zig");
+const alert_view = @import("../ui/alert_view.zig");
+const alerts = @import("../chat/alerts.zig");
 
 const step_ms = 250;
+/// While an alert fades.
+const fade_step_ms = 40;
+/// Between alerts: how soon a new one shows.
+const alert_step_ms = 100;
+
+/// What a feed draws.
+pub const Content = union(enum) {
+    chat: struct { chat: *model.Chat, style: t.ChatFeed },
+    alerts: struct { queue: *alerts.Queue, style: t.Alerts },
+};
+
+/// The view the Tester draws: either source's.
+const Offscreen = struct {
+    content: Content,
+    chat: view.Offscreen = .{},
+    alert: alert_view.Offscreen = .{},
+
+    fn draw(o: *Offscreen, c: *ui.Context) void {
+        switch (o.content) {
+            .chat => o.chat.view(c),
+            .alerts => o.alert.view(c),
+        }
+    }
+};
 
 pub const Feed = struct {
     gpa: std.mem.Allocator,
     io: Io,
     id: u64,
-    chat: *model.Chat,
-    style: t.ChatFeed,
+    content: Content,
     slot: Slot,
     thread: std.Thread = undefined,
     stop: std.atomic.Value(bool) = .init(false),
 
-    pub fn start(gpa: std.mem.Allocator, io: Io, id: u64, chat: *model.Chat, style: t.ChatFeed, w: u32, h: u32) !*Feed {
+    pub fn start(gpa: std.mem.Allocator, io: Io, id: u64, content: Content, w: u32, h: u32) !*Feed {
         const f = try gpa.create(Feed);
         errdefer gpa.destroy(f);
-        f.* = .{ .gpa = gpa, .io = io, .id = id, .chat = chat, .style = style, .slot = try Slot.init(gpa, w, h) };
+        f.* = .{ .gpa = gpa, .io = io, .id = id, .content = content, .slot = try Slot.init(gpa, w, h) };
         errdefer f.slot.deinit(gpa);
         f.thread = try std.Thread.spawn(.{}, run, .{f});
         return f;
@@ -41,9 +67,13 @@ pub const Feed = struct {
     }
 
     fn run(f: *Feed) void {
-        var off: view.Offscreen = .{ .style = f.style };
+        var off: Offscreen = .{ .content = f.content };
+        switch (f.content) {
+            .chat => |ch| off.chat.style = ch.style,
+            .alerts => |al| off.alert.style = al.style,
+        }
         var tr: ui.Tester = undefined;
-        tr.init(f.gpa, .init(&off, view.Offscreen.view), .{
+        tr.init(f.gpa, .init(&off, Offscreen.draw), .{
             .width = @floatFromInt(f.slot.w),
             .height = @floatFromInt(f.slot.h),
             .scale = 1,
@@ -57,13 +87,28 @@ pub const Feed = struct {
         var arena: std.heap.ArenaAllocator = .init(f.gpa);
         defer arena.deinit();
         // Drawn once at the start, empty or not, then on each change.
-        var seen: ?u32 = null;
+        var seen: ?u64 = null;
         while (!f.stop.load(.acquire)) {
-            const v = f.chat.version.load(.acquire);
-            if (seen == null or seen.? != v) {
-                seen = v;
+            var step: i64 = step_ms;
+            // What is shown, in one number: a change redraws.
+            const key: u64 = switch (f.content) {
+                .chat => |ch| ch.chat.version.load(.acquire),
+                .alerts => |al| blk: {
+                    const shown = al.queue.current(al.queue.nowMs());
+                    off.alert.shown = shown;
+                    const sh = shown orelse {
+                        step = alert_step_ms;
+                        break :blk 0;
+                    };
+                    const o = sh.opacity();
+                    step = if (o < 1) fade_step_ms else alert_step_ms;
+                    break :blk (@as(u64, sh.seq) << 8) | @as(u64, @intFromFloat(o * 32));
+                },
+            };
+            if (seen == null or seen.? != key) {
+                seen = key;
                 _ = arena.reset(.retain_capacity);
-                off.msgs = f.chat.latest(arena.allocator(), view.max_messages) catch &.{};
+                if (f.content == .chat) off.chat.msgs = f.content.chat.chat.latest(arena.allocator(), view.max_messages) catch &.{};
                 // The window's background is left out (alpha 0). The CPU
                 // renderer's frames are opaque all the same: drawn over
                 // black and over white, the difference is the alpha.
@@ -75,7 +120,7 @@ pub const Feed = struct {
                 unblend(frame, on_white);
                 f.slot.publish(f.io, frame);
             }
-            Io.sleep(f.io, .fromMilliseconds(step_ms), .awake) catch {};
+            Io.sleep(f.io, .fromMilliseconds(step), .awake) catch {};
         }
     }
 };
@@ -121,7 +166,7 @@ test "the feed draws the chat's messages into its slot" {
     var chat: model.Chat = .init(gpa, io);
     defer chat.deinit();
     chat.push(.{ .source = .twitch, .author = "Ada", .text = "hello from the stream" });
-    const f = try Feed.start(gpa, io, 1, &chat, .{}, 320, 300);
+    const f = try Feed.start(gpa, io, 1, .{ .chat = .{ .chat = &chat, .style = .{} } }, 320, 300);
     defer f.destroy();
     var waited: u32 = 0;
     while (waited < 50) : (waited += 1) {
@@ -142,4 +187,26 @@ test "the feed draws the chat's messages into its slot" {
     };
     try std.testing.expect(drawn > 500);
     try std.testing.expectEqual(@as(u8, 0), f.slot.pixels[3]);
+}
+
+test "an alerts feed draws the alert, then clears" {
+    const gpa = std.testing.allocator;
+    const io = std.testing.io;
+    @import("../ui/icons.zig").install();
+    var q: alerts.Queue = .init(io);
+    const f = try Feed.start(gpa, io, 1, .{ .alerts = .{ .queue = &q, .style = .{} } }, 480, 240);
+    defer f.destroy();
+    q.push(.init(.raid, "Dee", 42, "", ""));
+    // Half a second in: past the fade in.
+    var drawn: usize = 0;
+    var waited: u32 = 0;
+    while (waited < 60 and drawn < 2000) : (waited += 1) {
+        try Io.sleep(io, .fromMilliseconds(50), .awake);
+        f.slot.mutex.lockUncancelable(io);
+        drawn = 0;
+        var i: usize = 3;
+        while (i < f.slot.pixels.len) : (i += 4) drawn += @intFromBool(f.slot.pixels[i] > 200);
+        f.slot.mutex.unlock(io);
+    }
+    try std.testing.expect(drawn >= 2000);
 }

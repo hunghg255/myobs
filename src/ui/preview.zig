@@ -80,7 +80,7 @@ fn sourceBox(a: *App, c: *ui.Context, canvas: t.Canvas, s: *t.Source, scale: f32
         .border_width = if (selected) 2 else @max(s.effects.border_width * scale, 1),
         .background = switch (s.kind) {
             .color => |col| rgb(col.rgb),
-            .text, .countdown, .chat_feed => null,
+            .text, .countdown, .chat_feed, .alerts => null,
             else => .hex(0x1c1c22),
         },
     };
@@ -108,6 +108,20 @@ fn content(a: *App, c: *ui.Context, s: t.Source, scale: f32) void {
             const secs = cd.duration_secs;
             const txt = std.fmt.bufPrint(&buf, "{s}{d:0>2}:{d:0>2}", .{ cd.style.prefix, secs / 60, secs % 60 }) catch "";
             ui.text(c, txt, .{ .size = @max(cd.style.size * scale, 4), .color = rgb(cd.style.rgb), .weight = .bold, .mono = true });
+        },
+        .alerts => |st| {
+            const q = &a.hub.alerts;
+            const shown = q.current(q.nowMs());
+            if (shown) |sh| {
+                @import("alert_view.zig").draw(c, sh, st, scale);
+                // The fades move: look again soon; else when it ends.
+                const o = sh.opacity();
+                c.frameIn(if (o < 1) 1.0 / 30.0 else 0.25);
+            } else {
+                ui.icon(c, ic.n("bell"), .{ .size = @max(st.size * scale, 4), .color = .hex(0xd4d4d8) });
+                ui.text(c, L.text(.alertsPreview), .{ .size = @max(st.size * scale * 0.6, 4), .color = th.muted });
+                if (q.pending() > 0) c.frameIn(0.1);
+            }
         },
         .chat_feed => |cf| {
             const feed = @import("chat_feed_view.zig");
@@ -152,6 +166,7 @@ pub fn kindIcon(kind: t.SourceKind) []const u8 {
         .text => ic.n("type"),
         .countdown => ic.n("timer"),
         .chat_feed => ic.n("messages-square"),
+        .alerts => ic.n("bell"),
         .browser => ic.n("globe"),
     };
 }
