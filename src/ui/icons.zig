@@ -22,6 +22,7 @@ const names = [_][]const u8{
     "twitch",       "youtube",    "log-in",   "log-out",   "key-round", "external-link", "download",
     "send",         "plug",       "unplug",   "video",     "sword",    "gem",        "star",
     "badge-check",  "wrench",     "clock",    "ban",       "terminal",
+    "undo-2",       "redo-2",     "crop",
 };
 
 const strokes = [_][]const u8{ "1.5", "2", "2.5" };

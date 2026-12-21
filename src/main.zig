@@ -108,4 +108,6 @@ test {
     _ = @import("ui/canvas_drag.zig");
     _ = @import("ui/chat_message.zig");
     _ = @import("ui/chat_tests.zig");
+    _ = @import("ui/edit_tests.zig");
+    _ = @import("config/history.zig");
 }

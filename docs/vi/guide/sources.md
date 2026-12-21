@@ -29,7 +29,44 @@ cảnh.
 - **Chọn** một nguồn bằng cách bấm vào nó, trên canvas hoặc trong danh sách.
 - **Di chuyển** bằng cách kéo. Nguồn tự hít vào cạnh và tâm canvas.
 - **Co giãn** bằng tay nắm ở góc dưới bên phải. Tỉ lệ được giữ nguyên.
+- **Cắt (crop)** bằng các thanh trắng ở giữa mỗi cạnh. Kéo một thanh vào
+  trong để cắt cạnh đó; khung thu nhỏ theo. Một pixel canvas cắt một
+  pixel của nguồn, đúng chính xác khi nguồn hiện ở kích thước gốc.
 - **Khoá** nguồn để không bị kéo nhầm; **ẩn** nguồn để bỏ nó khỏi luồng phát.
+
+## Hoàn tác và làm lại
+
+Hai mũi tên trên thanh tiêu đề, hoặc phím tắt bên dưới, hoàn tác và làm
+lại các thay đổi trên scene: thêm, di chuyển, co giãn, cắt, xoá nguồn, và
+thêm, đổi tên, chuyển scene.
+
+- Một lần kéo là một bước, dù kéo lâu bao nhiêu.
+- Giữ tối đa 100 bước, tới khi tắt app.
+- Cài đặt, âm thanh và tài khoản không bị hoàn tác.
+
+## Phím tắt
+
+Ctrl là Command trên macOS. Phím tắt tắt khi đang mở hộp thoại hoặc cài
+đặt. Khi một ô nhập chữ đang nhận bàn phím, Delete và các phím mũi tên
+sửa chữ trong ô đó.
+
+| Phím | Tác dụng |
+|---|---|
+| Ctrl+Z | hoàn tác |
+| Ctrl+Shift+Z, Ctrl+Y | làm lại |
+| Delete, Backspace | xoá nguồn đang chọn |
+| Ctrl+D | nhân đôi nguồn đang chọn |
+| Ctrl+] / Ctrl+[ | đưa lên trên / đưa xuống dưới |
+| Mũi tên | dịch 1 pixel |
+| Shift+mũi tên | dịch 10 pixel |
+| Ctrl+L | khoá hoặc mở khoá |
+| Ctrl+Shift+H | ẩn hoặc hiện |
+| Escape | bỏ chọn |
+| Ctrl+1 tới Ctrl+9 | chuyển sang scene 1 tới 9 |
+| Ctrl+, | mở cài đặt |
+| Ctrl+Shift+R | bắt đầu hoặc dừng ghi hình |
+
+Phím mũi tên di chuyển nguồn trên canvas ngang.
 
 ## Chuyển cảnh
 

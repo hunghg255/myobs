@@ -33,7 +33,7 @@ Done means ported and tested; todo means not started.
 | `engine/rtmp.rs`: URL, chunks, handshake, connect/publish, ping, ack, status | `engine/rtmp_chunk.zig`, `rtmp.zig` | done |
 | `engine/rtmp.rs`: RTMPS | `engine/rtmp_net.zig` | done (system CA bundle) |
 | `engine/output.rs`: fan-out, reconnection | `engine/output.zig`, `session.zig` | done (a thread per destination, backoff, headers resent on reconnect) |
-| `ui/main_view.rs`: canvases, select, drag, resize | `ui/preview.zig`, `canvas_drag.zig` | done, with snapping (crop handles: todo) |
+| `ui/main_view.rs`: canvases, select, drag, resize | `ui/preview.zig`, `canvas_drag.zig` | done, with snapping and crop handles |
 | `ui/main_view.rs`: dock (scenes, sources, mixer, transition) | `ui/dock.zig` | done |
 | `ui/live_panel.rs`: destinations | `ui/live_panel.zig` | done |
 | `ui/settings.rs` | `ui/settings.zig` | general, video, output done |
@@ -47,7 +47,7 @@ Done means ported and tested; todo means not started.
 | chat source | `ui/chat_feed_view.zig`, `engine/chat_feed.zig` | done: drawn by `ui.Tester` on a thread, alpha from a black and a white pass |
 | video sources' sound | `engine/aux_audio.zig` | done: each video's ffmpeg sends PCM over loopback TCP, summed and paced into the encoder |
 | `engine/voice.rs` (high-pass, compressor, limiter, clip warning) | `engine/voice.zig` | done: ffmpeg filters, switched while live through `azmq`; the clip warning on the meters |
-| `history.rs` (undo, redo), keyboard shortcuts | | todo |
+| `history.rs` (undo, redo), keyboard shortcuts | `config/history.zig`, `ui/shortcuts.zig` | done: scene snapshots as JSON, a drag as one step; 21 shortcuts |
 | `logging.rs`, `selftest.rs` | | todo |
 | Twitch alerts source | | todo |
 | `engine/browser.rs` (offscreen WKWebView) | | todo |

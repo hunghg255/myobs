@@ -29,8 +29,46 @@ A scene is a list of sources, drawn back to front. Switch scenes from the
 - **Move** it by dragging. It snaps to the canvas's edges and centre.
 - **Resize** it from the handle at its bottom-right corner. Its ratio is
   kept.
+- **Crop** it from the white bars in the middle of its edges. Drag one
+  in to cut that edge; the box shrinks with it. One canvas pixel crops
+  one pixel of the source, which is exact when the source is shown at
+  its own size.
 - **Lock** a source to keep it from moving; **hide** it to take it out of
   the stream.
+
+## Undo and redo
+
+The arrows in the title bar, or the shortcuts below, undo and redo edits
+to the scenes: sources added, moved, resized, cropped, removed, and scenes
+added, renamed or switched.
+
+- A drag is one step, however long it lasts.
+- Up to 100 steps are kept, until the app quits.
+- Settings, audio and accounts are not undone.
+
+## Keyboard shortcuts
+
+Ctrl is Command on macOS. Shortcuts are off while a dialog or the
+settings are open. Delete and the arrows edit text while a text field
+has the keyboard.
+
+| Keys | Action |
+|---|---|
+| Ctrl+Z | undo |
+| Ctrl+Shift+Z, Ctrl+Y | redo |
+| Delete, Backspace | remove the selected source |
+| Ctrl+D | duplicate the selected source |
+| Ctrl+] / Ctrl+[ | bring it forward / send it back |
+| Arrows | move it by 1 pixel |
+| Shift+arrows | move it by 10 pixels |
+| Ctrl+L | lock or unlock it |
+| Ctrl+Shift+H | hide or show it |
+| Escape | clear the selection |
+| Ctrl+1 to Ctrl+9 | switch to scene 1 to 9 |
+| Ctrl+, | open the settings |
+| Ctrl+Shift+R | start or stop recording |
+
+The arrows move a source on the horizontal canvas.
 
 ## Transitions
 

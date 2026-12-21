@@ -92,7 +92,10 @@ fn sourceBox(a: *App, c: *ui.Context, canvas: t.Canvas, s: *t.Source, scale: f32
         a.drag = .{ .source = s.id, .canvas = canvas, .mouse = c.input.mouse, .x = r.x, .y = r.y, .w = r.w, .h = r.h, .scale = scale };
     } else if (it.clicked) a.selected_source = s.id;
     content(a, c, s.*, scale);
-    if (selected and !s.locked) canvas_drag.handle(a, c, canvas, s.id, r, scale);
+    if (selected and !s.locked) {
+        canvas_drag.cropHandles(a, c, canvas, s, scale);
+        canvas_drag.handle(a, c, canvas, s.id, r, scale);
+    }
 }
 
 fn content(a: *App, c: *ui.Context, s: t.Source, scale: f32) void {

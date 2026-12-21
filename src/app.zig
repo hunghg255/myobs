@@ -12,6 +12,7 @@ const Accounts = @import("accounts/accounts.zig").Accounts;
 const Hub = @import("chat/hub.zig").Hub;
 const Levels = @import("engine/levels.zig").Levels;
 const Monitor = @import("engine/audio_monitor.zig").Monitor;
+const History = @import("config/history.zig").History;
 const twitch = @import("accounts/twitch.zig");
 const youtube = @import("accounts/youtube.zig");
 
@@ -29,12 +30,19 @@ pub const Drag = struct {
     scale: f32,
     /// By the corner handle: the size changes, the ratio kept.
     resize: bool = false,
+    /// By an edge's crop handle: that edge is cropped, the box shrinks
+    /// with it.
+    edge: ?@import("ui/canvas_drag.zig").Edge = null,
+    /// The crop when the drag began.
+    crop: t.Crop = .{},
 };
 
 pub const App = struct {
     gpa: std.mem.Allocator,
     io: std.Io,
     profile: Profile,
+    /// Undo and redo for the scenes.
+    history: History,
     /// Where the profile is saved; null in tests and headless checks.
     dir: ?std.Io.Dir = null,
     selected_source: u64 = 0,
@@ -110,7 +118,7 @@ pub const App = struct {
     duration_box: ui.SelectState = .{},
 
     pub fn init(gpa: std.mem.Allocator, io: std.Io) App {
-        return .{ .gpa = gpa, .io = io, .profile = .init(gpa), .live = .{ .gpa = gpa, .io = io }, .accounts = .init(gpa, io), .hub = .init(gpa, io), .monitor = .init(gpa, io) };
+        return .{ .gpa = gpa, .io = io, .profile = .init(gpa), .history = .init(gpa), .live = .{ .gpa = gpa, .io = io }, .accounts = .init(gpa, io), .hub = .init(gpa, io), .monitor = .init(gpa, io) };
     }
 
     pub fn deinit(a: *App) void {
@@ -118,6 +126,7 @@ pub const App = struct {
         a.hub.deinit();
         a.accounts.deinit();
         a.live.deinit();
+        a.history.deinit();
         a.profile.deinit();
     }
 
@@ -142,8 +151,22 @@ pub const App = struct {
         @import("ui/icons.zig").style = a.cfg().ui.icons;
     }
 
-    /// Saves the profile after an edit; a failure shows a toast.
+    /// Saves the profile after an edit, a step of the history when the
+    /// scenes changed; a failure shows a toast.
     pub fn commit(a: *App) void {
+        a.history.record(&a.profile, a.now_ms) catch {};
+        a.save();
+    }
+
+    /// Puts the scenes back one step (`redo`: forward); false when there
+    /// is none.
+    pub fn undo(a: *App, forward: bool) bool {
+        const done = (if (forward) a.history.redo(&a.profile) else a.history.undo(&a.profile)) catch false;
+        if (done) a.save();
+        return done;
+    }
+
+    fn save(a: *App) void {
         const dir = a.dir orelse return;
         a.profile.save(a.io, dir) catch |e| {
             _ = a.toasts.add(.{ .title = "Could not save the profile", .description = @errorName(e), .kind = .@"error" });

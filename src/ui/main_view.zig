@@ -17,6 +17,8 @@ const settings = @import("settings.zig");
 pub fn view(a: *App, c: *ui.Context) void {
     a.now_ms = @intFromFloat(ui.clock.now() * 1000);
     if (a.theme.to == null) a.applyLook();
+    // The history starts from the profile as loaded.
+    if (a.history.current == null) a.history.reset(&a.profile) catch {};
     a.theme.apply(c);
     const th = c.theme;
     ui.column(c, .{ .width = .fill, .height = .fill, .background = th.background });
@@ -32,6 +34,7 @@ pub fn view(a: *App, c: *ui.Context) void {
     }
     ui.end(c);
     @import("status_bar.zig").view(a, c);
+    @import("shortcuts.zig").handle(a, c);
     dialogs.view(a, c);
     settings.view(a, c);
     @import("accounts_view.zig").pump(a, c);
@@ -67,6 +70,8 @@ fn topBar(a: *App, c: *ui.Context) void {
         ui.badge(c, L.text(.recording), th.danger);
         ui.text(c, session.formatElapsed(&buf, a.now_ms - a.session.record_started_ms), .{ .size = 13, .mono = true });
     }
+    if (ui.button(c, "", .{ .variant = .ghost, .icon = ic.n("undo-2"), .disabled = !a.history.canUndo() }).clicked) _ = a.undo(false);
+    if (ui.button(c, "", .{ .variant = .ghost, .icon = ic.n("redo-2"), .disabled = !a.history.canRedo() }).clicked) _ = a.undo(true);
     if (ui.button(c, "", .{ .variant = .ghost, .icon = ic.n("info") }).clicked) a.about.show();
     if (ui.button(c, L.text(.settings), .{ .variant = .ghost, .icon = ic.n("settings") }).clicked) settings.open(a);
     if (ui.button(c, if (a.session.recording) L.text(.stopRecord) else L.text(.record), .{ .icon = ic.n("circle-dot") }).clicked) toggleRecording(a);
@@ -81,7 +86,7 @@ fn monitorAudio(a: *App) void {
     a.monitor.ensure(backend.ffmpeg_path, a.cfg().audio, backend.fake_capture, &a.levels);
 }
 
-fn toggleStreaming(a: *App) void {
+pub fn toggleStreaming(a: *App) void {
     if (a.session.streaming) {
         a.live.stopStreaming();
         return a.session.stopStreaming();
@@ -101,7 +106,7 @@ fn toggleStreaming(a: *App) void {
         _ = a.hub.connect(&a.accounts, a.cfg().accounts, a.youtubeCredentials(), a.twitchClientId());
 }
 
-fn toggleRecording(a: *App) void {
+pub fn toggleRecording(a: *App) void {
     if (a.session.recording) {
         a.live.stopRecording();
         return a.session.stopRecording();
