@@ -97,5 +97,14 @@
   "streamFailed": "No se pudo emitir en directo",
   "recordFailed": "No se pudo empezar a grabar",
   "windowField": "Ventana (id de X11 de xwininfo, o título en Windows)",
-  "cameraField": "Cámara (/dev/video0, o el nombre de DirectShow)"
+  "cameraField": "Cámara (/dev/video0, o el nombre de DirectShow)",
+  "appearance": "Apariencia",
+  "colorTheme": "Tema de color",
+  "iconStyle": "Iconos",
+  "iconLight": "Finos",
+  "iconRegular": "Normales",
+  "iconBold": "Gruesos",
+  "noDestinationsTitle": "Aún no hay destinos",
+  "encoderReady": "Codificador listo (ffmpeg)",
+  "encoderNone": "Sin codificador: instala ffmpeg"
 }

@@ -36,7 +36,7 @@ pub fn main(init: std.process.Init) !void {
     };
     i18n.apply(gpa, state.profile.cfg.ui.language);
     icons.install();
-    backend.detect(gpa, io, init.environ_map);
+    backend.detect(init.arena.allocator(), io, init.environ_map);
 
     _ = try app.newWindow(.{
         .title = "myobs",
@@ -44,7 +44,7 @@ pub fn main(init: std.process.Init) !void {
         .height = 860,
         .min_width = 960,
         .min_height = 640,
-        .theme = ui.Theme.dark_theme,
+        .theme = @import("ui/theme.zig").theme(state.cfg().ui.theme),
         .content = .{ .view = .init(&state, main_view.view) },
     });
     try app.run();
@@ -74,4 +74,5 @@ test {
     _ = @import("ui/dialogs.zig");
     _ = @import("ui/tests.zig");
     _ = @import("ui/icons.zig");
+    _ = @import("ui/theme.zig");
 }

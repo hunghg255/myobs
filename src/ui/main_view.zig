@@ -4,6 +4,7 @@
 const std = @import("std");
 const myzig = @import("myzig");
 const ui = myzig.ui;
+const ic = @import("icons.zig");
 const App = @import("../app.zig").App;
 const L = @import("../i18n.zig").L;
 const session = @import("../engine/session.zig");
@@ -15,6 +16,8 @@ const settings = @import("settings.zig");
 
 pub fn view(a: *App, c: *ui.Context) void {
     a.now_ms = @intFromFloat(ui.clock.now() * 1000);
+    if (a.theme.to == null) a.applyLook();
+    a.theme.apply(c);
     const th = c.theme;
     ui.column(c, .{ .width = .fill, .height = .fill, .background = th.background });
     defer ui.end(c);
@@ -28,6 +31,7 @@ pub fn view(a: *App, c: *ui.Context) void {
         live_panel.view(a, c);
     }
     ui.end(c);
+    @import("status_bar.zig").view(a, c);
     dialogs.view(a, c);
     settings.view(a, c);
     _ = ui.toasts(c, &a.toasts);
@@ -43,8 +47,12 @@ fn topBar(a: *App, c: *ui.Context) void {
     const th = c.theme;
     ui.row(c, .{ .width = .fill, .height = .{ .px = 52 }, .align_items = .center, .gap = 10, .padding = .xy(16, 0), .background = th.surface, .border = th.border });
     defer ui.end(c);
-    ui.icon(c, "radio", .{ .size = 18, .color = th.accent });
+    // The mark: the brand's color, the icon in its ink.
+    ui.column(c, .{ .width = .{ .px = 28 }, .height = .{ .px = 28 }, .radius = 8, .align_items = .center, .justify = .center, .background = th.accent });
+    ui.icon(c, ic.n("radio"), .{ .size = 16, .color = th.accent_text });
+    ui.end(c);
     ui.text(c, "myobs", .{ .size = 15, .weight = .bold });
+    ui.text(c, "/", .{ .size = 13, .color = th.border });
     if (a.scene()) |s| ui.text(c, s.name, .{ .size = 13, .color = th.muted });
     ui.spacer(c);
     var buf: [24]u8 = undefined;
@@ -56,10 +64,10 @@ fn topBar(a: *App, c: *ui.Context) void {
         ui.badge(c, L.text(.recording), th.danger);
         ui.text(c, session.formatElapsed(&buf, a.now_ms - a.session.record_started_ms), .{ .size = 13, .mono = true });
     }
-    if (ui.button(c, "", .{ .variant = .ghost, .icon = "info" }).clicked) a.about.show();
-    if (ui.button(c, L.text(.settings), .{ .variant = .ghost, .icon = "settings" }).clicked) settings.open(a);
-    if (ui.button(c, if (a.session.recording) L.text(.stopRecord) else L.text(.record), .{ .icon = "circle-dot" }).clicked) toggleRecording(a);
-    if (ui.button(c, if (a.session.streaming) L.text(.stopLive) else L.text(.goLive), .{ .variant = if (a.session.streaming) .danger else .primary, .icon = "radio" }).clicked) toggleStreaming(a);
+    if (ui.button(c, "", .{ .variant = .ghost, .icon = ic.n("info") }).clicked) a.about.show();
+    if (ui.button(c, L.text(.settings), .{ .variant = .ghost, .icon = ic.n("settings") }).clicked) settings.open(a);
+    if (ui.button(c, if (a.session.recording) L.text(.stopRecord) else L.text(.record), .{ .icon = ic.n("circle-dot") }).clicked) toggleRecording(a);
+    if (ui.button(c, if (a.session.streaming) L.text(.stopLive) else L.text(.goLive), .{ .variant = if (a.session.streaming) .danger else .primary, .icon = ic.n("radio") }).clicked) toggleStreaming(a);
 }
 
 fn toggleStreaming(a: *App) void {

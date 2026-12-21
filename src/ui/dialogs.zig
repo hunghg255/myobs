@@ -4,6 +4,7 @@
 const std = @import("std");
 const myzig = @import("myzig");
 const ui = myzig.ui;
+const ic = @import("icons.zig");
 const t = @import("../config/types.zig");
 const app_mod = @import("../app.zig");
 const App = app_mod.App;
@@ -120,7 +121,7 @@ fn about(a: *App, c: *ui.Context) void {
     const th = c.theme;
     ui.column(c, .{ .gap = 8, .width = .fill, .align_items = .center });
     defer ui.end(c);
-    ui.icon(c, "radio", .{ .size = 40, .color = th.accent });
+    ui.icon(c, ic.n("radio"), .{ .size = 40, .color = th.accent });
     ui.text(c, "myobs", .{ .size = 22, .weight = .bold });
     ui.text(c, L.t(c, .version, .{ .v = app_mod.version }), .{ .size = 12, .color = th.muted });
     ui.text(c, L.text(.tagline), .{ .size = 13 });

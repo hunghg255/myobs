@@ -27,7 +27,8 @@ pub var fake_capture = false;
 /// Where recordings go when the settings name no folder.
 pub var videos_dir: []const u8 = "";
 
-/// Looks for ffmpeg and the display. `gpa` keeps the strings it finds.
+/// Looks for ffmpeg and the display. `arena` keeps the strings it finds
+/// for the life of the process.
 pub fn detect(gpa: std.mem.Allocator, io: std.Io, env: *const std.process.Environ.Map) void {
     const home = env.get(if (builtin.os.tag == .windows) "USERPROFILE" else "HOME") orelse "";
     if (home.len > 0) videos_dir = std.fs.path.join(gpa, &.{ home, "Videos" }) catch "";

@@ -289,7 +289,14 @@ pub const Scene = struct {
 
 pub const Language = enum { en, es, vi };
 
+/// myobs's color themes (`ui/theme.zig`).
+pub const ThemeName = enum { studio, ocean, ember, forest, graphite, daylight };
+/// The icons' stroke weight (`ui/icons.zig`).
+pub const IconStyle = enum { light, regular, bold };
+
 pub const UiSettings = struct {
+    theme: ThemeName = .studio,
+    icons: IconStyle = .regular,
     /// Null follows the system's languages.
     language: ?Language = null,
     hidden_canvases: []const Canvas = &.{},

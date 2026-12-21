@@ -125,5 +125,14 @@
   "streamFailed": "Could not go live",
   "recordFailed": "Could not start recording",
   "windowField": "Window (X11 id from xwininfo, or title on Windows)",
-  "cameraField": "Camera device (/dev/video0, or the DirectShow name)"
+  "cameraField": "Camera device (/dev/video0, or the DirectShow name)",
+  "appearance": "Appearance",
+  "colorTheme": "Color theme",
+  "iconStyle": "Icons",
+  "iconLight": "Light",
+  "iconRegular": "Regular",
+  "iconBold": "Bold",
+  "noDestinationsTitle": "No destinations yet",
+  "encoderReady": "Encoder ready (ffmpeg)",
+  "encoderNone": "No encoder: install ffmpeg"
 }

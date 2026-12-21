@@ -6,6 +6,7 @@
 const std = @import("std");
 const myzig = @import("myzig");
 const ui = myzig.ui;
+const ic = @import("icons.zig");
 const t = @import("../config/types.zig");
 const geo = @import("../config/geometry.zig");
 const App = @import("../app.zig").App;
@@ -131,16 +132,16 @@ pub fn captured(kind: t.SourceKind) bool {
 
 pub fn kindIcon(kind: t.SourceKind) []const u8 {
     return switch (kind) {
-        .display => "monitor",
-        .window => "app-window",
-        .camera => "camera",
-        .image => "image",
-        .video => "film",
-        .color => "palette",
-        .text => "type",
-        .countdown => "timer",
-        .chat_feed => "messages-square",
-        .browser => "globe",
+        .display => ic.n("monitor"),
+        .window => ic.n("app-window"),
+        .camera => ic.n("camera"),
+        .image => ic.n("image"),
+        .video => ic.n("film"),
+        .color => ic.n("palette"),
+        .text => ic.n("type"),
+        .countdown => ic.n("timer"),
+        .chat_feed => ic.n("messages-square"),
+        .browser => ic.n("globe"),
     };
 }
 

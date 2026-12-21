@@ -39,11 +39,12 @@ pub fn view(a: *App, c: *ui.Context) void {
     ui.column(c, .{ .gap = 12, .width = .fill });
     defer ui.end(c);
     ui.text(c, L.text(.settings), .{ .size = 16, .weight = .bold });
-    _ = ui.tabs(c, &.{ L.text(.general), L.text(.video), L.text(.output) }, &a.settings_tab, .{});
+    _ = ui.tabs(c, &.{ L.text(.general), L.text(.appearance), L.text(.video), L.text(.output) }, &a.settings_tab, .{});
     var changed = false;
     switch (a.settings_tab) {
         0 => changed = general(a, c),
-        1 => changed = video(a, c),
+        1 => changed = @import("appearance.zig").view(a, c),
+        2 => changed = video(a, c),
         else => changed = output(a, c),
     }
     if (changed) a.commit();

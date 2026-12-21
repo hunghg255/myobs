@@ -31,6 +31,8 @@ pub const App = struct {
     /// The pipeline feeding the session (Linux and Windows).
     live: Live,
     toasts: ui.Toasts = .{},
+    /// The theme shown, easing to the one chosen.
+    theme: ui.themes.Switcher = .{},
     drag: ?Drag = null,
     /// Milliseconds of a monotonic clock, set each frame (the elapsed times).
     now_ms: i64 = 0,
@@ -93,6 +95,13 @@ pub const App = struct {
     pub fn selectedSource(a: *App) ?*t.Source {
         const s = a.scene() orelse return null;
         return a.profile.source(s.id, a.selected_source);
+    }
+
+    /// Shows the profile's theme and icons (at startup, without easing).
+    pub fn applyLook(a: *App) void {
+        a.theme.switchTo(@import("ui/theme.zig").theme(a.cfg().ui.theme));
+        a.theme.progress = 1;
+        @import("ui/icons.zig").style = a.cfg().ui.icons;
     }
 
     /// Saves the profile after an edit; a failure shows a toast.

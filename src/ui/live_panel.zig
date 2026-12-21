@@ -3,6 +3,7 @@
 const std = @import("std");
 const myzig = @import("myzig");
 const ui = myzig.ui;
+const ic = @import("icons.zig");
 const t = @import("../config/types.zig");
 const App = @import("../app.zig").App;
 const L = @import("../i18n.zig").L;
@@ -16,7 +17,7 @@ pub fn view(a: *App, c: *ui.Context) void {
     defer c.end();
     ui.text(c, L.text(.destinations), .{ .size = 12, .weight = .semibold, .color = th.muted });
     _ = c.open(.{ .grow = 1, .width = .fill, .scroll = true, .gap = 8 }, "dest-list");
-    if (a.cfg().destinations.len == 0) ui.text(c, L.text(.noDestinations), .{ .size = 12, .color = th.muted, .wrap = true });
+    if (a.cfg().destinations.len == 0) emptyState(c);
     var remove_id: ?u64 = null;
     for (a.cfg().destinations) |*d| if (destination(a, c, d)) {
         remove_id = d.id;
@@ -36,6 +37,18 @@ pub fn view(a: *App, c: *ui.Context) void {
             } else |_| {}
         };
     }
+}
+
+/// No destinations yet: what the panel is for.
+fn emptyState(c: *ui.Context) void {
+    const th = c.theme;
+    ui.column(c, .{ .width = .fill, .align_items = .center, .gap = 10, .padding = .xy(12, 40) });
+    defer ui.end(c);
+    ui.column(c, .{ .width = .{ .px = 56 }, .height = .{ .px = 56 }, .radius = 28, .align_items = .center, .justify = .center, .background = th.accent.alpha(0.14) });
+    ui.icon(c, ic.n("cast"), .{ .size = 24, .color = th.accent });
+    ui.end(c);
+    ui.text(c, L.text(.noDestinationsTitle), .{ .size = 14, .weight = .semibold });
+    ui.text(c, L.text(.noDestinations), .{ .size = 12, .color = th.muted, .wrap = true });
 }
 
 fn openEditor(a: *App, id: u64) void {
@@ -104,5 +117,5 @@ fn editor(a: *App, c: *ui.Context, d: *t.Destination) bool {
         ui.text(c, L.text(.verticalCanvas), .{ .size = 11, .color = th.warning, .wrap = true });
     }
     if (changed) a.commit();
-    return ui.button(c, L.text(.remove), .{ .variant = .danger, .size = 12, .icon = "trash-2" }).clicked;
+    return ui.button(c, L.text(.remove), .{ .variant = .danger, .size = 12, .icon = ic.n("trash-2") }).clicked;
 }

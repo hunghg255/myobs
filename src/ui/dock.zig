@@ -3,6 +3,7 @@
 const std = @import("std");
 const myzig = @import("myzig");
 const ui = myzig.ui;
+const ic = @import("icons.zig");
 const t = @import("../config/types.zig");
 const App = @import("../app.zig").App;
 const L = @import("../i18n.zig").L;
@@ -56,12 +57,12 @@ fn scenes(a: *App, c: *ui.Context) void {
         ui.text(c, sc.name, .{ .size = 13, .weight = if (active) .semibold else .regular });
         ui.spacer(c);
         if (it.hovered or active) {
-            if (ui.button(c, "", .{ .variant = .ghost, .size = 11, .icon = "pencil" }).clicked) {
+            if (ui.button(c, "", .{ .variant = .ghost, .size = 11, .icon = ic.n("pencil") }).clicked) {
                 a.rename_scene = sc.id;
                 a.rename_buf.set(sc.name);
                 a.rename.show();
             }
-            if (p.cfg.scenes.len > 1 and ui.button(c, "", .{ .variant = .ghost, .size = 11, .icon = "trash-2" }).clicked) remove_id = sc.id;
+            if (p.cfg.scenes.len > 1 and ui.button(c, "", .{ .variant = .ghost, .size = 11, .icon = ic.n("trash-2") }).clicked) remove_id = sc.id;
         }
         c.end();
         if (it.clicked and !active) {
@@ -75,7 +76,7 @@ fn scenes(a: *App, c: *ui.Context) void {
         p.removeScene(id);
         a.commit();
     }
-    if (ui.button(c, L.text(.addScene), .{ .size = 12, .icon = "plus", .width = .fill }).clicked) {
+    if (ui.button(c, L.text(.addScene), .{ .size = 12, .icon = ic.n("plus"), .width = .fill }).clicked) {
         const name = L.t(c, .sceneN, .{ .n = p.cfg.scenes.len + 1 });
         if (p.addScene(name)) |id| {
             p.cfg.active_scene = id;
@@ -104,28 +105,28 @@ fn sources(a: *App, c: *ui.Context) void {
         ui.text(c, s.name, .{ .size = 13, .color = if (s.visible) c.theme.text else c.theme.muted });
         ui.spacer(c);
         if (it.hovered or selected) {
-            if (ui.button(c, "", .{ .variant = .ghost, .size = 11, .icon = "chevron-up" }).clicked) {
+            if (ui.button(c, "", .{ .variant = .ghost, .size = 11, .icon = ic.n("chevron-up") }).clicked) {
                 action = .up;
                 target = s.id;
             }
-            if (ui.button(c, "", .{ .variant = .ghost, .size = 11, .icon = "chevron-down" }).clicked) {
+            if (ui.button(c, "", .{ .variant = .ghost, .size = 11, .icon = ic.n("chevron-down") }).clicked) {
                 action = .down;
                 target = s.id;
             }
-            if (ui.button(c, "", .{ .variant = .ghost, .size = 11, .icon = "copy" }).clicked) {
+            if (ui.button(c, "", .{ .variant = .ghost, .size = 11, .icon = ic.n("copy") }).clicked) {
                 action = .dup;
                 target = s.id;
             }
-            if (ui.button(c, "", .{ .variant = .ghost, .size = 11, .icon = "trash-2" }).clicked) {
+            if (ui.button(c, "", .{ .variant = .ghost, .size = 11, .icon = ic.n("trash-2") }).clicked) {
                 action = .remove;
                 target = s.id;
             }
         }
-        if (ui.button(c, "", .{ .variant = .ghost, .size = 11, .icon = if (s.locked) "lock" else "lock-open" }).clicked) {
+        if (ui.button(c, "", .{ .variant = .ghost, .size = 11, .icon = if (s.locked) ic.n("lock") else ic.n("lock-open") }).clicked) {
             s.locked = !s.locked;
             a.commit();
         }
-        if (ui.button(c, "", .{ .variant = .ghost, .size = 11, .icon = if (s.visible) "eye" else "eye-off" }).clicked) {
+        if (ui.button(c, "", .{ .variant = .ghost, .size = 11, .icon = if (s.visible) ic.n("eye") else ic.n("eye-off") }).clicked) {
             s.visible = !s.visible;
             a.commit();
         }
@@ -197,7 +198,7 @@ fn channel(c: *ui.Context, title: []const u8, volume: *f32, muted: *bool) bool {
     ui.text(c, title, .{ .size = 12 });
     ui.spacer(c);
     ui.textf(c, .{ .size = 11, .color = th.muted, .mono = true }, "{d:.0} %", .{volume.* * 100});
-    const mute = ui.button(c, "", .{ .variant = .ghost, .size = 11, .icon = if (muted.*) "volume-x" else "volume-2" }).clicked;
+    const mute = ui.button(c, "", .{ .variant = .ghost, .size = 11, .icon = if (muted.*) ic.n("volume-x") else ic.n("volume-2") }).clicked;
     ui.end(c);
     if (mute) muted.* = !muted.*;
     // No meter levels until the platform's audio capture is ported.
