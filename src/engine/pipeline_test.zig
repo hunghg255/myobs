@@ -132,3 +132,41 @@ test "records fragmented MP4 through ffmpeg" {
     try std.testing.expectEqualStrings("ftyp", data[4..8]);
     try std.testing.expect(std.mem.indexOf(u8, data, "moof") != null);
 }
+
+test "volumes change while the encoder runs" {
+    const gpa = std.testing.allocator;
+    const io = std.testing.io;
+    const exe = ffmpeg.exe(null);
+    if (!ffmpeg.available(gpa, io, exe) or !ffmpeg.hasFilter(gpa, io, exe, "azmq")) return error.SkipZigTest;
+
+    var sources = [_]t.Source{.{ .id = 1, .kind = .{ .color = .{ .rgb = 0x203040 } }, .w = 64, .h = 64 }};
+    const scene: t.Scene = .{ .sources = &sources };
+    var cfg: t.Config = .{};
+    cfg.video = .{ .width = 64, .height = 64, .fps = 15 };
+    cfg.output.encoder = .h264_software;
+    // The microphone starts muted: it is captured all the same.
+    cfg.audio.mic_muted = true;
+    const plan = try Plan.build(gpa, cfg, &scene, .main);
+    defer plan.deinit(gpa);
+
+    const p = try Pipeline.start(gpa, io, cfg, plan, .{ .ffmpeg = exe, .fake = true, .live_volume = true });
+    defer p.destroy();
+    try std.testing.expect(p.liveVolume());
+    try std.testing.expectEqual(@as(usize, 2), p.meter_inputs.len);
+
+    cfg.audio.mic_muted = false;
+    cfg.audio.mic_volume = 0.25;
+    cfg.audio.system_volume = 0.5;
+    p.setAudio(cfg.audio);
+    // ffmpeg answers each once it listens: up to five seconds.
+    const c = &p.control.?;
+    var waited: u32 = 0;
+    while (waited < 50) : (waited += 1) {
+        c.mutex.lockUncancelable(io);
+        const done = std.mem.eql(f32, &c.sent, &.{ 0.25, 0.5 });
+        c.mutex.unlock(io);
+        if (done) break;
+        try std.Io.sleep(io, .fromMilliseconds(100), .awake);
+    }
+    try std.testing.expect(waited < 50);
+}

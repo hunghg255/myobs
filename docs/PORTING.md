@@ -42,7 +42,7 @@ Done means ported and tested; todo means not started.
 | `engine/compositor.rs` (Metal → NV12) | `engine/compositor.zig` (CPU, RGBA) | done on the CPU; a GPU path: todo |
 | `engine/devices.rs`, `capture.rs` | `engine/capture.zig`, `ffmpeg.zig` | Linux: x11grab, v4l2; Windows: gdigrab, dshow; macOS: todo |
 | `engine/video_encoder.rs` (VideoToolbox) | `engine/ffmpeg.zig` | libx264, h264_vaapi (Linux), h264_mf (Windows); HEVC: todo |
-| `engine/audio.rs` (mixer, AAC) | `engine/ffmpeg.zig` | PulseAudio mic and system audio (Linux), DirectShow mic (Windows), mixed by ffmpeg; meters from ffmpeg's `astats` (`engine/levels.zig`, `audio_args.zig`, `audio_monitor.zig`); volume changes while live: todo |
+| `engine/audio.rs` (mixer, AAC) | `engine/ffmpeg.zig` | PulseAudio mic and system audio (Linux), DirectShow mic (Windows), mixed by ffmpeg; meters from ffmpeg's `astats` (`engine/levels.zig`, `audio_args.zig`, `audio_monitor.zig`); volume and mute change while live through ffmpeg's `azmq` (`zmq.zig`, `volume_control.zig`) |
 | `engine/recorder.rs` (MP4/FLV) | `engine/recorder.zig` | done: the stream's packets into fragmented MP4 or FLV; a separate recording quality: todo |
 | `engine/browser.rs` (offscreen WKWebView) | | todo |
 | `engine/segment.rs` (Vision background removal) | | todo |

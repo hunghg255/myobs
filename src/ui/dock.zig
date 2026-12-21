@@ -185,8 +185,8 @@ fn addSourceMenu(a: *App, c: *ui.Context) void {
 fn mixer(a: *App, c: *ui.Context) void {
     const au = &a.cfg().audio;
     const levels = @import("../engine/levels.zig");
-    // While live, the encoder keeps the volumes it started with: the
-    // meters show what is sent.
+    // While live, the meters show what the encoder sends: volumes change
+    // at once where ffmpeg can, else at the next start.
     const live = a.live.active();
     const sent = if (live) a.live.audio else au.*;
     // Peaks rise at once and fall about 1.5 meters a second, as OBS's do.
@@ -205,10 +205,15 @@ fn mixer(a: *App, c: *ui.Context) void {
     changed = channel(c, L.text(.mic), &au.mic_volume, &au.mic_muted, a.meters[0]) or changed;
     changed = channel(c, L.text(.systemAudio), &au.system_volume, &au.system_muted, a.meters[1]) or changed;
     if (changed) a.commit();
-    if (live and (sent.mic_volume != au.mic_volume or sent.mic_muted != au.mic_muted or sent.system_volume != au.system_volume or sent.system_muted != au.system_muted))
+    if (changed and live) a.live.setAudio(au.*);
+    if (live and !sameMix(a.live.audio, au.*))
         ui.text(c, L.text(.audioNextLive), .{ .size = 11, .color = c.theme.warning, .wrap = true });
     // The levels come from another thread: look again while they move.
     if (a.levels.fresh(now) or moving) c.frameIn(dt);
+}
+
+fn sameMix(x: @import("../config/types.zig").AudioSettings, y: @import("../config/types.zig").AudioSettings) bool {
+    return x.mic_volume == y.mic_volume and x.mic_muted == y.mic_muted and x.system_volume == y.system_volume and x.system_muted == y.system_muted;
 }
 
 fn channel(c: *ui.Context, title: []const u8, volume: *f32, muted: *bool, level: f32) bool {

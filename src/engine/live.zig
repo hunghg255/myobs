@@ -27,8 +27,8 @@ pub const Live = struct {
     recording: bool = false,
     /// The meters: the main canvas's encoder measures the audio.
     levels: ?*@import("levels.zig").Levels = null,
-    /// The audio settings the main encoder started with: its volumes and
-    /// mutes hold until it stops.
+    /// The audio the main encoder sends: what it started with, then the
+    /// volumes and mutes `setAudio` changes where ffmpeg can.
     audio: t.AudioSettings = .{},
 
     pub fn deinit(l: *Live) void {
@@ -49,10 +49,22 @@ pub const Live = struct {
         if (r.pipeline) |p| return p;
         const plan = try Plan.build(l.gpa, cfg, scene, canvas);
         defer plan.deinit(l.gpa);
-        const p = try Pipeline.start(l.gpa, l.io, Plan.settings(cfg, canvas), plan, .{ .ffmpeg = backend.ffmpeg_path, .fake = backend.fake_capture, .levels = if (canvas == .main) l.levels else null });
+        const p = try Pipeline.start(l.gpa, l.io, Plan.settings(cfg, canvas), plan, .{ .ffmpeg = backend.ffmpeg_path, .fake = backend.fake_capture, .levels = if (canvas == .main) l.levels else null, .live_volume = backend.capabilities.live_volume });
         if (canvas == .main) l.audio = cfg.audio;
         r.* = .{ .pipeline = p, .plan_hash = hashPlan(plan), .scene_id = if (scene) |sc| sc.id else 0 };
         return p;
+    }
+
+    /// Volumes and mutes from now on, on every running encoder that can
+    /// change them. Devices and enabled inputs wait for the next start.
+    pub fn setAudio(l: *Live, a: t.AudioSettings) void {
+        for (l.runs) |r| if (r.pipeline) |p| p.setAudio(a);
+        const main = l.runs[0].pipeline orelse return;
+        if (!main.liveVolume()) return;
+        l.audio.mic_volume = a.mic_volume;
+        l.audio.mic_muted = a.mic_muted;
+        l.audio.system_volume = a.system_volume;
+        l.audio.system_muted = a.system_muted;
     }
 
     /// Some encoder runs (it has the audio devices).

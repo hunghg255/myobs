@@ -14,6 +14,8 @@ pub const Capabilities = struct {
     system_audio: bool = false,
     /// H.264 and AAC encoding, which streaming and recording need.
     encoder: bool = false,
+    /// ffmpeg has `azmq`: volumes change while streaming or recording.
+    live_volume: bool = false,
     browser_source: bool = false,
 };
 
@@ -39,7 +41,7 @@ pub fn detect(gpa: std.mem.Allocator, io: std.Io, env: *const std.process.Enviro
     if (os == .other) return;
     ffmpeg_path = gpa.dupe(u8, ffmpeg.exe(env)) catch return;
     if (!ffmpeg.available(gpa, io, ffmpeg_path)) return;
-    var c: Capabilities = .{ .encoder = true, .camera = true, .microphone = true };
+    var c: Capabilities = .{ .encoder = true, .camera = true, .microphone = true, .live_volume = ffmpeg.hasFilter(gpa, io, ffmpeg_path, "azmq") };
     switch (os) {
         .linux => {
             // x11grab: X11, or XWayland's windows under Wayland.

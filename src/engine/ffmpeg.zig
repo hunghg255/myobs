@@ -33,6 +33,31 @@ pub fn available(gpa: std.mem.Allocator, io: std.Io, path: []const u8) bool {
     return r.term == .exited and r.term.exited == 0;
 }
 
+/// Whether this ffmpeg has the filter `name` (builds differ: `azmq`
+/// needs libzmq).
+pub fn hasFilter(gpa: std.mem.Allocator, io: std.Io, path: []const u8, name: []const u8) bool {
+    const r = std.process.run(gpa, io, .{ .argv = &.{ path, "-hide_banner", "-filters" } }) catch return false;
+    defer gpa.free(r.stdout);
+    defer gpa.free(r.stderr);
+    return filterListed(r.stdout, name);
+}
+
+fn filterListed(list: []const u8, name: []const u8) bool {
+    var lines = std.mem.splitScalar(u8, list, '\n');
+    while (lines.next()) |line| {
+        var words = std.mem.tokenizeAny(u8, line, " \t\r");
+        _ = words.next() orelse continue;
+        if (std.mem.eql(u8, words.next() orelse continue, name)) return true;
+    }
+    return false;
+}
+
+test "a filter in ffmpeg's list" {
+    const list = " ... asendcmd          A->A       Send commands to filters.\n T.C volume            A->A       Change input volume.\n";
+    try testing.expect(filterListed(list, "volume"));
+    try testing.expect(!filterListed(list, "azmq"));
+}
+
 /// The X display captures read (`DISPLAY`), set at startup.
 pub var x11_display: []const u8 = ":0.0";
 
@@ -209,6 +234,9 @@ pub const EncoderPlan = struct {
     tones: bool = false,
     /// Set to the measured inputs, in the order of the meters' channels.
     meter_channels: *@import("audio_args.zig").Inputs = &unused_inputs,
+    /// The loopback port of an `azmq` filter that takes volume changes
+    /// while the encoder runs; null where ffmpeg has none.
+    control_port: ?u16 = null,
     /// /dev/dri/renderD128 exists (VA-API).
     vaapi: bool = false,
 };
@@ -229,16 +257,20 @@ pub fn encoderArgs(a: *Args, path: []const u8, p: EncoderPlan) !void {
     // the other at its volume into the mix; silence without any.
     const aa = @import("audio_args.zig");
     var in: aa.Inputs = .{ .first = 1 };
-    if (!p.silent) in = try aa.addInputs(a, .{ .audio = p.audio, .os = p.os, .fake = p.tones }, 1);
+    if (!p.silent) in = try aa.addInputs(a, .{ .audio = p.audio, .os = p.os, .fake = p.tones, .keep_muted = p.control_port != null }, 1);
     if (in.len == 0) {
         try a.add(&.{ "-re", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo" });
         try a.add(&.{ "-map", "0:v", "-map", "1:a" });
     } else {
         var filter: std.ArrayList(u8) = .empty;
         try aa.meterFilter(&filter, a.arena, in, .sink);
+        const g = @import("volume_control.zig").gains(p.audio);
         for (in.slice(), 0..) |ch, i| {
-            const vol = if (ch == .mic) p.audio.mic_volume else p.audio.system_volume;
-            try filter.print(a.arena, "[r{d}]volume={d:.2}[a{d}];", .{ in.first + i, vol, i });
+            try filter.print(a.arena, "[r{d}]", .{in.first + i});
+            // One azmq passes commands to every filter of the graph.
+            if (i == 0) if (p.control_port) |port|
+                try filter.print(a.arena, "azmq=bind_address=tcp\\\\://127.0.0.1\\\\:{d},", .{port});
+            try filter.print(a.arena, "volume@{t}={d:.3}[a{d}];", .{ ch, g[@intFromEnum(ch)], i });
         }
         for (0..in.len) |i| try filter.print(a.arena, "[a{d}]", .{i});
         try filter.print(a.arena, "amix=inputs={d}:normalize=0:dropout_transition=0[aout]", .{in.len});
@@ -321,7 +353,8 @@ test "the encoder mixes audio and picks the encoder" {
     // Each input is split: one copy measured for the meters, before its volume.
     try testing.expect(std.mem.indexOf(u8, s, "[1:a]asplit=2[r1][s1]") != null);
     try testing.expect(std.mem.indexOf(u8, s, "astats=metadata=1") != null);
-    try testing.expect(std.mem.indexOf(u8, s, "[r1]volume=1.00[a0]") != null);
+    try testing.expect(std.mem.indexOf(u8, s, "[r1]volume@mic=1.000[a0]") != null);
+    try testing.expect(std.mem.indexOf(u8, s, "azmq") == null);
     try testing.expect(std.mem.indexOf(u8, s, "-c:v libx264") != null);
     try testing.expect(std.mem.indexOf(u8, s, "-g 60") != null);
     var b: Args = .{ .arena = arena.allocator() };
@@ -329,6 +362,11 @@ test "the encoder mixes audio and picks the encoder" {
     const w = try joined(&b);
     try testing.expect(std.mem.indexOf(u8, w, "anullsrc") != null);
     try testing.expect(std.mem.indexOf(u8, w, "h264_mf") != null);
+    // With live volumes: a muted input stays, silenced, and azmq listens.
+    var c: Args = .{ .arena = arena.allocator() };
+    try encoderArgs(&c, "ffmpeg", .{ .width = 64, .height = 64, .fps = 30, .out = .{}, .audio = .{ .mic_muted = true, .system_volume = 0.5 }, .os = .linux, .control_port = 4000 });
+    const l = try joined(&c);
+    try testing.expect(std.mem.indexOf(u8, l, "[r1]azmq=bind_address=tcp\\\\://127.0.0.1\\\\:4000,volume@mic=0.000[a0];[r2]volume@system=0.500[a1];") != null);
 }
 
 test "drawtext escaping" {

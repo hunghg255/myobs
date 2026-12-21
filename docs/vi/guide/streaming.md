@@ -55,8 +55,7 @@ Panel **Âm thanh** có một đồng hồ cho micro và một cho âm thanh h�
 
 - Mỗi đồng hồ hiện mức đỉnh trong 50 ms gần nhất, rồi hạ xuống từ từ.
 - Nó đi theo thanh âm lượng và về không khi tắt tiếng.
-- Khi đang live, nó hiện đúng thứ đang phát: encoder giữ âm lượng lúc bắt
-  đầu, thay đổi áp dụng từ lần live hoặc ghi hình sau.
+- Khi đang live, nó hiện đúng thứ đang phát.
 - Thang đo từ −60 dB đến 0 dB:
 
 | Màu | Mức đỉnh |
@@ -69,4 +68,27 @@ ffmpeg đo âm thanh. Khi đang live hoặc ghi hình, encoder đo luôn thứ n
 thu. Lúc khác, một ffmpeg nhỏ chạy chỉ để đo, và dừng trước khi lên live
 để encoder dùng được thiết bị.
 
-Nguồn đã tắt tiếng hoặc tắt hẳn thì không được thu, nên đồng hồ để trống.
+Ngoài lúc live, nguồn đã tắt tiếng hoặc tắt hẳn thì không được thu, nên
+đồng hồ để trống.
+
+## Âm lượng khi đang live
+
+Âm lượng và tắt tiếng đổi luồng phát và bản ghi ngay, trong lúc live.
+
+| Thay đổi khi live | Khi nào áp dụng |
+|---|---|
+| Thanh âm lượng | ngay |
+| Tắt tiếng, bật tiếng | ngay |
+| Bật hoặc tắt một nguồn, chọn micro khác | lần live hoặc ghi hình sau |
+
+Cách hoạt động:
+
+- ffmpeg của encoder nghe lệnh trên một cổng loopback (`127.0.0.1`), qua
+  bộ lọc `azmq`.
+- myobs gửi âm lượng mới từ một luồng nền. App không bao giờ chờ ffmpeg.
+- Khi đang live, nguồn đã tắt tiếng vẫn được thu ở âm lượng 0, để bạn bật
+  tiếng lại được.
+
+`azmq` cần ffmpeg build kèm libzmq. Hầu hết bản build đầy đủ đều có. Nếu
+ffmpeg của bạn không có, thay đổi âm lượng áp dụng từ lần live hoặc ghi
+hình sau, và panel sẽ báo.

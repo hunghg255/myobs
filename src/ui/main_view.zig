@@ -41,6 +41,7 @@ pub fn view(a: *App, c: *ui.Context) void {
     // the pipeline follows the scene's edits.
     if (a.session.streaming or a.session.recording) {
         a.live.update(a.cfg().*, a.scene());
+        a.live.setAudio(a.cfg().audio);
         c.frameIn(1);
     }
 }

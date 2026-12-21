@@ -14,7 +14,9 @@ const Capture = @import("capture.zig").Capture;
 const output = @import("output.zig");
 const Recorder = @import("recorder.zig").Recorder;
 const levels_mod = @import("levels.zig");
+const zmq = @import("zmq.zig");
 const audio_args = @import("audio_args.zig");
+const volume_control = @import("volume_control.zig");
 const plan_mod = @import("plan.zig");
 pub const Plan = plan_mod.Plan;
 
@@ -25,6 +27,8 @@ pub const Options = struct {
     vaapi: bool = false,
     /// Where the meters' levels go; the encoder measures its inputs.
     levels: ?*levels_mod.Levels = null,
+    /// ffmpeg has `azmq`: volumes and mutes change while it runs.
+    live_volume: bool = false,
 };
 
 pub const Pipeline = struct {
@@ -59,6 +63,8 @@ pub const Pipeline = struct {
     /// Reads the encoder's stderr: the meters' levels and its errors.
     stderr_thread: ?std.Thread = null,
     meter_inputs: audio_args.Inputs = .{ .first = 1 },
+    /// Sends volume changes to the encoder, with `live_volume`.
+    control: ?volume_control.Control = null,
 
     pub fn start(gpa: std.mem.Allocator, io: Io, cfg: t.Config, plan: Plan, opts: Options) !*Pipeline {
         const p = try gpa.create(Pipeline);
@@ -67,6 +73,7 @@ pub const Pipeline = struct {
         defer arena.deinit();
         var args: ffmpeg.Args = .{ .arena = arena.allocator() };
         var inputs: audio_args.Inputs = .{ .first = 1 };
+        const port: ?u16 = if (opts.live_volume) zmq.freePort(io) catch null else null;
         try ffmpeg.encoderArgs(&args, opts.ffmpeg, .{
             .width = plan.width,
             .height = plan.height,
@@ -77,6 +84,7 @@ pub const Pipeline = struct {
             .tones = opts.fake,
             .vaapi = opts.vaapi,
             .meter_channels = &inputs,
+            .control_port = port,
         });
         p.* = .{
             .gpa = gpa,
@@ -100,6 +108,15 @@ pub const Pipeline = struct {
             .create_no_window = true,
         });
         errdefer p.encoder.kill(io);
+        if (port) |pt| if (inputs.len > 0) {
+            var has: [2]bool = .{ false, false };
+            for (inputs.slice()) |ch| has[@intFromEnum(ch)] = true;
+            p.control = .init(io, pt, volume_control.gains(cfg.audio), has);
+            p.control.?.spawn() catch {
+                p.control = null;
+            };
+        };
+        errdefer if (p.control) |*c| c.deinit();
         p.stderr_thread = try std.Thread.spawn(.{}, readStderr, .{p});
         try p.setPlan(plan);
         p.reader_thread = try std.Thread.spawn(.{}, readPackets, .{p});
@@ -110,6 +127,7 @@ pub const Pipeline = struct {
     /// Stops everything: the encoder finishes what it has, then the
     /// destinations and the recording close.
     pub fn destroy(p: *Pipeline) void {
+        if (p.control) |*c| c.deinit();
         p.stop.store(true, .release);
         if (p.compositor_thread) |th| th.join();
         if (p.encoder.stdin) |f| f.close(p.io);
@@ -128,6 +146,16 @@ pub const Pipeline = struct {
         p.gpa.free(p.frame);
         p.gpa.free(p.from);
         p.gpa.destroy(p);
+    }
+
+    /// Whether volumes and mutes change while the encoder runs.
+    pub fn liveVolume(p: *const Pipeline) bool {
+        return p.control != null;
+    }
+
+    /// The volumes and mutes from now on, where `liveVolume`.
+    pub fn setAudio(p: *Pipeline, a: t.AudioSettings) void {
+        if (p.control) |*c| c.set(volume_control.gains(a));
     }
 
     fn readStderr(p: *Pipeline) void {

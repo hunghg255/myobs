@@ -56,8 +56,7 @@ The **Audio** panel shows a meter for the microphone and for system audio.
 
 - Each meter shows the peak of the last 50 ms. It falls back slowly.
 - It moves with the volume slider and empties when muted.
-- While live, it shows what is sent: the encoder keeps the volumes it
-  started with, and a change applies the next time you go live or record.
+- While live, it shows what is sent.
 - The scale runs from −60 dB to 0 dB:
 
 | Color | Peak |
@@ -70,4 +69,29 @@ ffmpeg measures the audio. While live or recording, the encoder measures
 what it captures. Otherwise a small ffmpeg runs only to measure, and stops
 before going live, so the devices are free for the encoder.
 
-A muted or disabled input is not captured, so its meter stays empty.
+Outside live, a muted or disabled input is not captured, so its meter
+stays empty.
+
+## Volume while live
+
+Volume and mute change the stream and the recording at once, while you
+are live.
+
+| Change while live | When it applies |
+|---|---|
+| Volume slider | at once |
+| Mute, unmute | at once |
+| Turn an input on or off, pick another microphone | the next time you go live or record |
+
+How it works:
+
+- The encoder's ffmpeg listens for commands on a loopback port
+  (`127.0.0.1`), through its `azmq` filter.
+- myobs sends each new volume from a background thread. The app never
+  waits on ffmpeg.
+- While live, a muted input stays captured at volume 0, so you can unmute
+  it.
+
+`azmq` needs an ffmpeg built with libzmq. Most full builds have it. If your
+ffmpeg lacks it, volume changes apply the next time you go live or record,
+and the panel says so.

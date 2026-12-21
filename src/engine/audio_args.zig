@@ -25,15 +25,18 @@ pub const Want = struct {
     os: Os,
     /// Test tones instead of the devices.
     fake: bool = false,
+    /// Muted inputs kept, silenced by their volume: they can be unmuted
+    /// while the encoder runs (`volume_control.zig`).
+    keep_muted: bool = false,
 };
 
 /// Adds the live inputs: the microphone (PulseAudio, or DirectShow with
 /// a device chosen) and system audio (PulseAudio's monitor, Linux only).
-/// Muted or disabled inputs are left out.
+/// Disabled inputs are left out, muted ones too unless `keep_muted`.
 pub fn addInputs(a: *Args, w: Want, first: u32) !Inputs {
     var in: Inputs = .{ .first = first };
     const au = w.audio;
-    if (au.mic_enabled and !au.mic_muted and (w.fake or w.os == .linux or au.mic_device != null)) {
+    if (au.mic_enabled and (w.keep_muted or !au.mic_muted) and (w.fake or w.os == .linux or au.mic_device != null)) {
         if (w.fake) {
             try a.add(&.{ "-re", "-f", "lavfi", "-i", "sine=f=440:r=48000" });
         } else switch (w.os) {
@@ -46,7 +49,7 @@ pub fn addInputs(a: *Args, w: Want, first: u32) !Inputs {
         in.channels[in.len] = .mic;
         in.len += 1;
     }
-    if (au.system_enabled and !au.system_muted and (w.fake or w.os == .linux)) {
+    if (au.system_enabled and (w.keep_muted or !au.system_muted) and (w.fake or w.os == .linux)) {
         if (w.fake) {
             try a.add(&.{ "-re", "-f", "lavfi", "-i", "anoisesrc=a=0.05:r=48000" });
         } else try a.add(&.{ "-f", "pulse", "-i", "@DEFAULT_MONITOR@" });
