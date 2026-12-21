@@ -107,6 +107,7 @@ pub const Sender = struct {
     }
 
     fn noteError(s: *Sender, e: anyerror) void {
+        log.warn("destination {d} ({s}): {t}", .{ s.id, host(s.server), e });
         const msg = std.fmt.bufPrint(&s.last_error, "{s}", .{@errorName(e)}) catch return;
         s.last_error_len.store(msg.len, .release);
     }
@@ -120,6 +121,7 @@ pub const Sender = struct {
             };
             s.attempts.store(0, .release);
             s.setState(.live);
+            log.info("destination {d} ({s}): live", .{ s.id, host(s.server) });
             s.mutex.lockUncancelable(s.io);
             s.need_key = true;
             s.mutex.unlock(s.io);
@@ -135,10 +137,12 @@ pub const Sender = struct {
         const n = s.attempts.fetchAdd(1, .acq_rel) + 1;
         if (!s.out.auto_reconnect or n > s.out.max_reconnect_attempts) {
             s.setState(.failed);
+            log.warn("destination {d} ({s}): gave up after {d} attempts", .{ s.id, host(s.server), n - 1 });
             return false;
         }
         s.setState(.reconnecting);
         const ms = Session.backoffMs(n);
+        log.info("destination {d}: retrying in {d} ms (attempt {d})", .{ s.id, ms, n });
         s.mutex.lockUncancelable(s.io);
         defer s.mutex.unlock(s.io);
         s.cond.waitTimeout(s.io, &s.mutex, .{ .duration = .{ .raw = .fromMilliseconds(ms), .clock = .awake } }) catch {};
@@ -206,3 +210,17 @@ pub const Fanout = struct {
         return null;
     }
 };
+
+const log = std.log.scoped(.output);
+
+/// The server's host, for the log: never its path, which can hold a key.
+pub fn host(url: []const u8) []const u8 {
+    const start = if (std.mem.indexOf(u8, url, "://")) |i| i + 3 else 0;
+    const rest = url[start..];
+    return rest[0 .. std.mem.indexOfAny(u8, rest, "/?") orelse rest.len];
+}
+
+test "the log names a server by its host only" {
+    try std.testing.expectEqualStrings("a.rtmp.youtube.com", host("rtmp://a.rtmp.youtube.com/live2"));
+    try std.testing.expectEqualStrings("live.example.com:1935", host("rtmps://live.example.com:1935/app?key=secret"));
+}

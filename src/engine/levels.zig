@@ -88,7 +88,7 @@ pub fn pump(io: Io, file: Io.File, parser: Parser) void {
             },
             else => return,
         };
-        if (!parser.line(l, nowMs(io))) std.debug.print("ffmpeg: {s}", .{l});
+        if (!parser.line(l, nowMs(io))) std.log.scoped(.ffmpeg).warn("{s}", .{std.mem.trimEnd(u8, l, "\r\n")});
     }
 }
 

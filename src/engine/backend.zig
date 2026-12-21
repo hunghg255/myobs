@@ -28,6 +28,9 @@ pub var ffmpeg_path: []const u8 = "ffmpeg";
 pub var fake_capture = false;
 /// OBS Studio's settings folder, for importing its scenes; null if unknown.
 pub var obs_dir: ?[]const u8 = null;
+/// Linux: a VA-API device and ffmpeg's `h264_vaapi`, for the hardware
+/// encoder.
+pub var vaapi = false;
 /// Where recordings go when the settings name no folder.
 pub var videos_dir: []const u8 = "";
 
@@ -51,6 +54,8 @@ pub fn detect(gpa: std.mem.Allocator, io: std.Io, env: *const std.process.Enviro
                 c.window_capture = true;
             };
             c.system_audio = true;
+            const dev = if (std.Io.Dir.cwd().access(io, "/dev/dri/renderD128", .{})) true else |_| false;
+            vaapi = dev and ffmpeg.hasEncoder(gpa, io, ffmpeg_path, "h264_vaapi");
         },
         .windows => {
             c.screen_capture = true;

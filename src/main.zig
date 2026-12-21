@@ -10,10 +10,15 @@ const main_view = @import("ui/main_view.zig");
 const i18n = @import("i18n.zig");
 const icons = @import("ui/icons.zig");
 const backend = @import("engine/backend.zig");
+const logging = @import("logging.zig");
+
+pub const std_options: std.Options = .{ .logFn = logging.logFn };
 
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
     const io = init.io;
+    const args = try init.minimal.args.toSlice(init.arena.allocator());
+    for (args[1..]) |arg| if (std.mem.eql(u8, arg, "--selftest")) return selftest(init);
     const app = try myzig.App.create(init, .{ .name = "myobs" });
     defer app.destroy();
 
@@ -26,6 +31,11 @@ pub fn main(init: std.process.Init) !void {
     var dir = try std.Io.Dir.cwd().openDir(io, dir_path, .{});
     defer dir.close(io);
     state.dir = dir;
+    const logs_path = try myzig.appPath(gpa, .logs, "myobs");
+    defer gpa.free(logs_path);
+    logging.start(io, logs_path) catch |e| std.log.warn("no log file ({t})", .{e});
+    defer logging.stop();
+    std.log.info("myobs {s} starting", .{@import("app.zig").version});
     state.profile.load(io, dir) catch |e| switch (e) {
         error.FileNotFound => {
             try state.profile.initDefault();
@@ -54,7 +64,41 @@ pub fn main(init: std.process.Init) !void {
     try app.run();
 }
 
+/// `myobs --selftest`: the checks, printed; exit code 1 when one failed.
+fn selftest(init: std.process.Init) !void {
+    const gpa = init.gpa;
+    const io = init.io;
+    const dir_path = try myzig.appPath(gpa, .config, "myobs");
+    defer gpa.free(dir_path);
+    var dir = try std.Io.Dir.cwd().createDirPathOpen(io, dir_path, .{});
+    defer dir.close(io);
+    logging.to_stderr = false;
+    const logs_path = try myzig.appPath(gpa, .logs, "myobs");
+    defer gpa.free(logs_path);
+    logging.start(io, logs_path) catch {};
+    defer logging.stop();
+    backend.detect(init.arena.allocator(), io, init.environ_map);
+    // The encoder chosen in the settings, when the profile reads.
+    var profile: @import("config/profile.zig").Profile = .init(gpa);
+    defer profile.deinit();
+    profile.load(io, dir) catch {};
+    var buf: [1024]u8 = undefined;
+    var out = std.Io.File.stdout().writer(io, &buf);
+    const ok = @import("selftest.zig").run(gpa, io, .{
+        .ffmpeg = backend.ffmpeg_path,
+        .output = profile.cfg.output,
+        .vaapi = backend.vaapi,
+        .scratch = dir,
+    }, &out.interface);
+    if (!ok) {
+        logging.stop();
+        std.process.exit(1);
+    }
+}
+
 test {
+    _ = @import("logging.zig");
+    _ = @import("selftest.zig");
     _ = @import("engine/amf.zig");
     _ = @import("engine/flv.zig");
     _ = @import("engine/rtmp_chunk.zig");

@@ -48,7 +48,7 @@ Done means ported and tested; todo means not started.
 | video sources' sound | `engine/aux_audio.zig` | done: each video's ffmpeg sends PCM over loopback TCP, summed and paced into the encoder |
 | `engine/voice.rs` (high-pass, compressor, limiter, clip warning) | `engine/voice.zig` | done: ffmpeg filters, switched while live through `azmq`; the clip warning on the meters |
 | `history.rs` (undo, redo), keyboard shortcuts | `config/history.zig`, `ui/shortcuts.zig` | done: scene snapshots as JSON, a drag as one step; 21 shortcuts |
-| `logging.rs`, `selftest.rs` | | todo |
+| `logging.rs`, `selftest.rs` | `logging.zig`, `selftest.zig` | done: a bounded queue written by a thread, rotated at 2 MB; `--selftest` streams and records through the chosen encoder |
 | Twitch alerts source | | todo |
 | `engine/browser.rs` (offscreen WKWebView) | | todo |
 | `engine/segment.rs` (Vision background removal) | | todo |

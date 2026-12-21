@@ -88,6 +88,7 @@ fn monitorAudio(a: *App) void {
 
 pub fn toggleStreaming(a: *App) void {
     if (a.session.streaming) {
+        std.log.info("stream stopped", .{});
         a.live.stopStreaming();
         return a.session.stopStreaming();
     }
@@ -102,12 +103,16 @@ pub fn toggleStreaming(a: *App) void {
         a.session.stopStreaming();
         return failed(a, L.text(.streamFailed), e);
     };
+    var n: usize = 0;
+    for (a.cfg().destinations) |d| n += @intFromBool(d.enabled);
+    std.log.info("live to {d} destination(s)", .{n});
     if (a.cfg().accounts.chat_on_live and !a.hub.connected())
         _ = a.hub.connect(&a.accounts, a.cfg().accounts, a.youtubeCredentials(), a.twitchClientId());
 }
 
 pub fn toggleRecording(a: *App) void {
     if (a.session.recording) {
+        std.log.info("recording stopped", .{});
         a.live.stopRecording();
         return a.session.stopRecording();
     }
@@ -119,10 +124,12 @@ pub fn toggleRecording(a: *App) void {
     a.monitor.stop();
     a.live.startRecording(a.cfg().*, a.scene(), wall) catch |e| {
         a.session.stopRecording();
-        failed(a, L.text(.recordFailed), e);
+        return failed(a, L.text(.recordFailed), e);
     };
+    std.log.info("recording started", .{});
 }
 
 fn failed(a: *App, title: []const u8, e: anyerror) void {
+    std.log.warn("{s}: {t}", .{ title, e });
     _ = a.toasts.add(.{ .title = title, .description = @errorName(e), .kind = .@"error", .timeout = 6 });
 }

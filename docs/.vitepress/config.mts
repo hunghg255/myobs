@@ -13,6 +13,7 @@ const enSidebar = [
       { text: 'Scenes and sources', link: '/guide/sources' },
       { text: 'Appearance', link: '/guide/appearance' },
       { text: 'Twitch, YouTube and chat', link: '/guide/accounts' },
+      { text: 'Troubleshooting', link: '/guide/troubleshooting' },
     ],
   },
   {
@@ -33,6 +34,7 @@ const viSidebar = [
       { text: 'Scene và nguồn', link: '/vi/guide/sources' },
       { text: 'Giao diện', link: '/vi/guide/appearance' },
       { text: 'Twitch, YouTube và chat', link: '/vi/guide/accounts' },
+      { text: 'Xử lý sự cố', link: '/vi/guide/troubleshooting' },
     ],
   },
   {

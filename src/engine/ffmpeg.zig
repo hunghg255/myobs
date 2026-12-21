@@ -42,6 +42,14 @@ pub fn hasFilter(gpa: std.mem.Allocator, io: std.Io, path: []const u8, name: []c
     return filterListed(r.stdout, name);
 }
 
+/// Whether this ffmpeg has the encoder `name` (`h264_vaapi`, ...).
+pub fn hasEncoder(gpa: std.mem.Allocator, io: std.Io, path: []const u8, name: []const u8) bool {
+    const r = std.process.run(gpa, io, .{ .argv = &.{ path, "-hide_banner", "-encoders" } }) catch return false;
+    defer gpa.free(r.stdout);
+    defer gpa.free(r.stderr);
+    return filterListed(r.stdout, name);
+}
+
 fn filterListed(list: []const u8, name: []const u8) bool {
     var lines = std.mem.splitScalar(u8, list, '\n');
     while (lines.next()) |line| {
