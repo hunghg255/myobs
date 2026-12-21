@@ -71,6 +71,21 @@ thu. Lúc khác, một ffmpeg nhỏ chạy chỉ để đo, và dừng trước 
 Ngoài lúc live, nguồn đã tắt tiếng hoặc tắt hẳn thì không được thu, nên
 đồng hồ để trống.
 
+**QUÁ TẢI** sáng màu đỏ cạnh tên nguồn khi mức đỉnh chạm −0,5 dBFS,
+tính trước âm lượng. Nó sáng trong 1,5 giây. Hãy giảm mức ở nguồn: gain
+của thiết bị, hoặc app đang phát tiếng.
+
+## Xử lý giọng và bộ giới hạn
+
+| Bước | Áp dụng cho | Tác dụng |
+|---|---|---|
+| High-pass | micro, khi bật **Xử lý giọng** | cắt tiếng ù dưới 80 Hz |
+| Compressor | micro, khi bật **Xử lý giọng** | nén 3:1 trên −20 dBFS, rồi bù +6 dB, để giọng đều |
+| Limiter | cả bản trộn, luôn bật | giữ đỉnh ở −1 dBFS, để luồng phát không bao giờ bị vỡ tiếng |
+
+**Xử lý giọng** mặc định tắt. Khi đang live, bật hoặc tắt nó áp dụng
+ngay, như âm lượng.
+
 ## Âm lượng khi đang live
 
 Âm lượng và tắt tiếng đổi luồng phát và bản ghi ngay, trong lúc live.
@@ -79,6 +94,7 @@ Ngoài lúc live, nguồn đã tắt tiếng hoặc tắt hẳn thì không đư
 |---|---|
 | Thanh âm lượng | ngay |
 | Tắt tiếng, bật tiếng | ngay |
+| Xử lý giọng | ngay |
 | Bật hoặc tắt một nguồn, chọn micro khác | lần live hoặc ghi hình sau |
 
 Cách hoạt động:

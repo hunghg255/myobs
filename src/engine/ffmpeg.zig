@@ -281,9 +281,11 @@ pub fn encoderArgs(a: *Args, path: []const u8, p: EncoderPlan) !void {
         try a.add(&.{ "-f", "f32le", "-ar", "48000", "-ac", "2", "-i" });
         try a.fmt("tcp://127.0.0.1:{d}", .{port});
     }
+    const voice = @import("voice.zig");
     if (in.len == 0 and p.aux_port != null) {
-        try a.add(&.{ "-map", "0:v", "-map" });
-        try a.fmt("{d}:a", .{aux_index});
+        try a.add(&.{"-filter_complex"});
+        try a.fmt("[{d}:a]{s}[aout]", .{ aux_index, voice.limiter });
+        try a.add(&.{ "-map", "0:v", "-map", "[aout]" });
     } else if (in.len == 0) {
         try a.add(&.{ "-re", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo" });
         try a.add(&.{ "-map", "0:v", "-map", "1:a" });
@@ -296,12 +298,15 @@ pub fn encoderArgs(a: *Args, path: []const u8, p: EncoderPlan) !void {
             // One azmq passes commands to every filter of the graph.
             if (i == 0) if (p.control_port) |port|
                 try filter.print(a.arena, "azmq=bind_address=tcp\\\\://127.0.0.1\\\\:{d},", .{port});
+            // The voice chain: always there when it can be turned on live.
+            if (ch == .mic and (p.audio.voice_processing or p.control_port != null))
+                try voice.chain(&filter, a.arena, p.audio.voice_processing);
             try filter.print(a.arena, "volume@{t}={d:.3}[a{d}];", .{ ch, g[@intFromEnum(ch)], i });
         }
         for (0..in.len) |i| try filter.print(a.arena, "[a{d}]", .{i});
         const n = in.len + @intFromBool(p.aux_port != null);
         if (p.aux_port != null) try filter.print(a.arena, "[{d}:a]", .{aux_index});
-        try filter.print(a.arena, "amix=inputs={d}:normalize=0:dropout_transition=0[aout]", .{n});
+        try filter.print(a.arena, "amix=inputs={d}:normalize=0:dropout_transition=0,{s}[aout]", .{ n, voice.limiter });
         try a.add(&.{ "-filter_complex", filter.items, "-map", "0:v", "-map", "[aout]" });
     }
     p.meter_channels.* = in;
@@ -394,7 +399,14 @@ test "the encoder mixes audio and picks the encoder" {
     var c: Args = .{ .arena = arena.allocator() };
     try encoderArgs(&c, "ffmpeg", .{ .width = 64, .height = 64, .fps = 30, .out = .{}, .audio = .{ .mic_muted = true, .system_volume = 0.5 }, .os = .linux, .control_port = 4000 });
     const l = try joined(&c);
-    try testing.expect(std.mem.indexOf(u8, l, "[r1]azmq=bind_address=tcp\\\\://127.0.0.1\\\\:4000,volume@mic=0.000[a0];[r2]volume@system=0.500[a1];") != null);
+    try testing.expect(std.mem.indexOf(u8, l, "[r1]azmq=bind_address=tcp\\\\://127.0.0.1\\\\:4000,highpass@voice=f=80:enable=0,") != null);
+    try testing.expect(std.mem.indexOf(u8, l, "ratio=1:makeup=1,volume@mic=0.000[a0];[r2]volume@system=0.500[a1];") != null);
+    // The mix is limited to −1 dBFS.
+    try testing.expect(std.mem.indexOf(u8, l, "dropout_transition=0,alimiter=limit=0.891") != null);
+    // Voice processing without live volumes: the chain, on.
+    var d: Args = .{ .arena = arena.allocator() };
+    try encoderArgs(&d, "ffmpeg", .{ .width = 64, .height = 64, .fps = 30, .out = .{}, .audio = .{ .voice_processing = true }, .os = .linux });
+    try testing.expect(std.mem.indexOf(u8, try joined(&d), "[r1]highpass@voice=f=80:enable=1,") != null);
 }
 
 test "drawtext escaping" {

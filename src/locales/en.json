@@ -173,6 +173,8 @@
   "twitchChannel": "Twitch channel to read",
   "chatOnLive": "Connect the chat when going live",
   "destinationsTab": "Destinations",
+  "voiceProcessing": "Voice processing",
+  "clipping": "CLIP",
   "audioNextLive": "Volume changes apply the next time you go live or record.",
   "help_me": "Sends the message in italics, in your color",
   "help_announce": "Highlights an announcement in the chat",

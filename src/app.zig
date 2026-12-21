@@ -50,6 +50,8 @@ pub const App = struct {
     levels: Levels = .{},
     monitor: Monitor,
     meters: [2]f32 = .{ 0, 0 },
+    /// The meters' clip warnings.
+    clip: @import("engine/voice.zig").Clip = .{},
     /// For the client ids' fallbacks; null in tests.
     env: ?*const std.process.Environ.Map = null,
     /// The theme shown, easing to the one chosen.

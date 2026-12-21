@@ -46,7 +46,7 @@ Done means ported and tested; todo means not started.
 | `engine/recorder.rs` (MP4/FLV) | `engine/recorder.zig` | done: the stream's packets into fragmented MP4 or FLV; a separate recording quality: todo |
 | chat source | `ui/chat_feed_view.zig`, `engine/chat_feed.zig` | done: drawn by `ui.Tester` on a thread, alpha from a black and a white pass |
 | video sources' sound | `engine/aux_audio.zig` | done: each video's ffmpeg sends PCM over loopback TCP, summed and paced into the encoder |
-| `engine/voice.rs` (high-pass, compressor, limiter, clip warning) | | todo |
+| `engine/voice.rs` (high-pass, compressor, limiter, clip warning) | `engine/voice.zig` | done: ffmpeg filters, switched while live through `azmq`; the clip warning on the meters |
 | `history.rs` (undo, redo), keyboard shortcuts | | todo |
 | `logging.rs`, `selftest.rs` | | todo |
 | Twitch alerts source | | todo |

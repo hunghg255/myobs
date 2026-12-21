@@ -84,6 +84,7 @@ test {
     _ = @import("chat/moderation.zig");
     _ = @import("accounts/twitch_mod.zig");
     _ = @import("engine/volume_control.zig");
+    _ = @import("engine/voice.zig");
     _ = @import("config/geometry.zig");
     _ = @import("config/profile.zig");
     _ = @import("config/obs_import.zig");

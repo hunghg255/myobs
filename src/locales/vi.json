@@ -145,6 +145,8 @@
   "twitchChannel": "Kênh Twitch để đọc chat",
   "chatOnLive": "Tự kết nối chat khi lên live",
   "destinationsTab": "Điểm phát",
+  "voiceProcessing": "Xử lý giọng",
+  "clipping": "QUÁ TẢI",
   "audioNextLive": "Thay đổi âm lượng áp dụng từ lần live hoặc ghi hình sau.",
   "help_me": "Gửi tin nhắn in nghiêng, theo màu của bạn",
   "help_announce": "Đăng một thông báo nổi bật trong chat",

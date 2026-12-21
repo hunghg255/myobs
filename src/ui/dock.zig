@@ -192,36 +192,41 @@ fn mixer(a: *App, c: *ui.Context) void {
     // Peaks rise at once and fall about 1.5 meters a second, as OBS's do.
     const now = levels.nowMs(a.io);
     const dt: f32 = 1.0 / 20.0;
+    const peaks = [2]f32{ a.levels.get(.mic, now), a.levels.get(.system, now) };
     const targets = [2]f32{
-        levels.fill(a.levels.get(.mic, now), sent.mic_volume, sent.mic_muted),
-        levels.fill(a.levels.get(.system, now), sent.system_volume, sent.system_muted),
+        levels.fill(peaks[0], sent.mic_volume, sent.mic_muted),
+        levels.fill(peaks[1], sent.system_volume, sent.system_muted),
     };
+    // A peak at full scale before the volume: the input itself clips.
+    const clips = [2]bool{ a.clip.update(0, peaks[0], now), a.clip.update(1, peaks[1], now) };
     var moving = false;
     for (&a.meters, targets) |*m, target| {
         m.* = if (target >= m.*) target else @max(target, m.* - 1.5 * dt);
         if (m.* > 0.001) moving = true;
     }
     var changed = false;
-    changed = channel(c, L.text(.mic), &au.mic_volume, &au.mic_muted, a.meters[0]) or changed;
-    changed = channel(c, L.text(.systemAudio), &au.system_volume, &au.system_muted, a.meters[1]) or changed;
+    changed = channel(c, L.text(.mic), &au.mic_volume, &au.mic_muted, a.meters[0], clips[0]) or changed;
+    if (ui.toggle(c, L.text(.voiceProcessing), &au.voice_processing)) changed = true;
+    changed = channel(c, L.text(.systemAudio), &au.system_volume, &au.system_muted, a.meters[1], clips[1]) or changed;
     if (changed) a.commit();
     if (changed and live) a.live.setAudio(au.*);
     if (live and !sameMix(a.live.audio, au.*))
         ui.text(c, L.text(.audioNextLive), .{ .size = 11, .color = c.theme.warning, .wrap = true });
     // The levels come from another thread: look again while they move.
-    if (a.levels.fresh(now) or moving) c.frameIn(dt);
+    if (a.levels.fresh(now) or moving or clips[0] or clips[1]) c.frameIn(dt);
 }
 
 fn sameMix(x: @import("../config/types.zig").AudioSettings, y: @import("../config/types.zig").AudioSettings) bool {
-    return x.mic_volume == y.mic_volume and x.mic_muted == y.mic_muted and x.system_volume == y.system_volume and x.system_muted == y.system_muted;
+    return x.mic_volume == y.mic_volume and x.mic_muted == y.mic_muted and x.system_volume == y.system_volume and x.system_muted == y.system_muted and x.voice_processing == y.voice_processing;
 }
 
-fn channel(c: *ui.Context, title: []const u8, volume: *f32, muted: *bool, level: f32) bool {
+fn channel(c: *ui.Context, title: []const u8, volume: *f32, muted: *bool, level: f32, clip: bool) bool {
     const th = c.theme;
     ui.column(c, .{ .width = .fill, .gap = 4 });
     defer ui.end(c);
     ui.row(c, .{ .width = .fill, .align_items = .center, .gap = 6 });
     ui.text(c, title, .{ .size = 12 });
+    if (clip) ui.text(c, L.text(.clipping), .{ .size = 10, .weight = .bold, .color = th.danger });
     ui.spacer(c);
     ui.textf(c, .{ .size = 11, .color = th.muted, .mono = true }, "{d:.0} %", .{volume.* * 100});
     const mute = ui.button(c, "", .{ .variant = .ghost, .size = 11, .icon = if (muted.*) ic.n("volume-x") else ic.n("volume-2") }).clicked;

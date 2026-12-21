@@ -122,7 +122,7 @@ pub const Pipeline = struct {
         if (port) |pt| if (inputs.len > 0) {
             var has: [2]bool = .{ false, false };
             for (inputs.slice()) |ch| has[@intFromEnum(ch)] = true;
-            p.control = .init(io, pt, volume_control.gains(cfg.audio), has);
+            p.control = .init(io, pt, volume_control.state(cfg.audio), has);
             p.control.?.spawn() catch {
                 p.control = null;
             };
@@ -169,7 +169,7 @@ pub const Pipeline = struct {
 
     /// The volumes and mutes from now on, where `liveVolume`.
     pub fn setAudio(p: *Pipeline, a: t.AudioSettings) void {
-        if (p.control) |*c| c.set(volume_control.gains(a));
+        if (p.control) |*c| c.set(volume_control.state(a));
     }
 
     fn readStderr(p: *Pipeline) void {

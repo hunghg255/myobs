@@ -67,6 +67,7 @@ pub const Live = struct {
         l.audio.mic_muted = a.mic_muted;
         l.audio.system_volume = a.system_volume;
         l.audio.system_muted = a.system_muted;
+        l.audio.voice_processing = a.voice_processing;
     }
 
     /// Some encoder runs (it has the audio devices).

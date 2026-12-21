@@ -72,6 +72,21 @@ before going live, so the devices are free for the encoder.
 Outside live, a muted or disabled input is not captured, so its meter
 stays empty.
 
+**CLIP** lights in red next to an input's name when its peak reaches
+−0.5 dBFS, before the volume. It stays lit for 1.5 s. Lower the level
+at the source: the device's own gain, or the app that plays the sound.
+
+## Voice processing and the limiter
+
+| Step | Applies to | What it does |
+|---|---|---|
+| High-pass | microphone, with **Voice processing** on | cuts rumble below 80 Hz |
+| Compressor | microphone, with **Voice processing** on | 3:1 above −20 dBFS, then +6 dB, so the voice stays even |
+| Limiter | the whole mix, always | holds peaks at −1 dBFS, so the stream never clips |
+
+**Voice processing** is off by default. While live, turning it on or off
+applies at once, like the volume.
+
 ## Volume while live
 
 Volume and mute change the stream and the recording at once, while you
@@ -81,6 +96,7 @@ are live.
 |---|---|
 | Volume slider | at once |
 | Mute, unmute | at once |
+| Voice processing | at once |
 | Turn an input on or off, pick another microphone | the next time you go live or record |
 
 How it works:

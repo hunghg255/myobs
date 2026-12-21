@@ -157,13 +157,14 @@ test "volumes change while the encoder runs" {
     cfg.audio.mic_muted = false;
     cfg.audio.mic_volume = 0.25;
     cfg.audio.system_volume = 0.5;
+    cfg.audio.voice_processing = true;
     p.setAudio(cfg.audio);
     // ffmpeg answers each once it listens: up to five seconds.
     const c = &p.control.?;
     var waited: u32 = 0;
     while (waited < 50) : (waited += 1) {
         c.mutex.lockUncancelable(io);
-        const done = std.mem.eql(f32, &c.sent, &.{ 0.25, 0.5 });
+        const done = std.mem.eql(f32, &c.sent, &.{ 0.25, 0.5, 1 });
         c.mutex.unlock(io);
         if (done) break;
         try std.Io.sleep(io, .fromMilliseconds(100), .awake);

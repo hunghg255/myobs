@@ -145,6 +145,8 @@
   "twitchChannel": "Canal de Twitch que leer",
   "chatOnLive": "Conectar el chat al empezar el directo",
   "destinationsTab": "Destinos",
+  "voiceProcessing": "Procesado de voz",
+  "clipping": "SATURA",
   "audioNextLive": "Los cambios de volumen se aplican la próxima vez que emitas o grabes.",
   "help_me": "Envía el mensaje en cursiva y en tu color",
   "help_announce": "Destaca un anuncio en el chat",
