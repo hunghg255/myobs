@@ -281,5 +281,22 @@
   "recSameAsStream": "Same as stream",
   "recHigh": "High",
   "recVeryHigh": "Very high",
-  "recLossless": "Lossless (large files)"
+  "recLossless": "Lossless (large files)",
+  "updateChecking": "Checking for updates…",
+  "updateLatest": "myobs {v} is the latest version.",
+  "updateAvailable": "myobs {v} is available",
+  "updateYouHave": "You have {v}.",
+  "updateNotes": "What's new",
+  "updateInstall": "Install",
+  "updateLater": "Later",
+  "updateSkip": "Skip this version",
+  "updateOpenPage": "Open release page",
+  "updateUnsigned": "This build does not install updates itself. Download the new version from its release page.",
+  "updateDownloading": "Downloading…",
+  "updateReady": "myobs {v} is installed. It runs the next time myobs starts.",
+  "updateRestart": "Restart now",
+  "updateRestartLive": "Stop the stream and the recording to restart.",
+  "updateFailed": "The update did not work",
+  "updateCheckNow": "Check now",
+  "updateBadge": "Update {v}"
 }

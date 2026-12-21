@@ -6,12 +6,13 @@ pub fn build(b: *std.Build) void {
     const strip = b.option(bool, "strip", "Strip debug information");
 
     const myzig = b.dependency("myzig", .{ .target = target, .optimize = optimize }).module("myzig");
+    const updater = b.dependency("updater", .{ .target = target, .optimize = optimize }).module("updater");
     const root = b.createModule(.{
         .root_source_file = b.path("src/main.zig"),
         .target = target,
         .optimize = optimize,
         .strip = strip,
-        .imports = &.{.{ .name = "myzig", .module = myzig }},
+        .imports = &.{ .{ .name = "myzig", .module = myzig }, .{ .name = "updater", .module = updater } },
     });
 
     const exe = b.addExecutable(.{ .name = "myobs", .root_module = root });
@@ -24,6 +25,17 @@ pub fn build(b: *std.Build) void {
 
     const tests = b.addTest(.{ .root_module = root });
     b.step("test", "Run the unit and view tests").dependOn(&b.addRunArtifact(tests).step);
+
+    // Signs a release's executables and writes their update manifests.
+    const release = b.addExecutable(.{ .name = "myobs-release", .root_module = b.createModule(.{
+        .root_source_file = b.path("tools/release.zig"),
+        .target = b.graph.host,
+        .optimize = .Debug,
+        .imports = &.{.{ .name = "manifest", .module = b.createModule(.{ .root_source_file = b.path("src/update_manifest.zig"), .target = b.graph.host }) }},
+    }) });
+    const run_release = b.addRunArtifact(release);
+    run_release.addPassthruArgs();
+    b.step("release", "Sign executables for the updater: zig build release -- help").dependOn(&run_release.step);
 
     const lines = b.addSystemCommand(&.{ "sh", "tools/lines.sh" });
     b.step("lines", "Check that no file is over 600 lines").dependOn(&lines.step);

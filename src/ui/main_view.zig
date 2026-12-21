@@ -37,6 +37,7 @@ pub fn view(a: *App, c: *ui.Context) void {
     @import("shortcuts.zig").handle(a, c);
     dialogs.view(a, c);
     settings.view(a, c);
+    @import("update_view.zig").dialog(a, c);
     @import("accounts_view.zig").pump(a, c);
     monitorAudio(a);
     _ = ui.toasts(c, &a.toasts);

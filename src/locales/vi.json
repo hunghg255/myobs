@@ -225,5 +225,22 @@
   "recSameAsStream": "Giống luồng phát",
   "recHigh": "Cao",
   "recVeryHigh": "Rất cao",
-  "recLossless": "Không nén mất (file lớn)"
+  "recLossless": "Không nén mất (file lớn)",
+  "updateChecking": "Đang kiểm tra bản cập nhật…",
+  "updateLatest": "myobs {v} là bản mới nhất.",
+  "updateAvailable": "Đã có myobs {v}",
+  "updateYouHave": "Bạn đang dùng {v}.",
+  "updateNotes": "Có gì mới",
+  "updateInstall": "Cài đặt",
+  "updateLater": "Để sau",
+  "updateSkip": "Bỏ qua bản này",
+  "updateOpenPage": "Mở trang phát hành",
+  "updateUnsigned": "Bản build này không tự cài cập nhật. Hãy tải bản mới ở trang phát hành.",
+  "updateDownloading": "Đang tải…",
+  "updateReady": "Đã cài myobs {v}. Bản mới chạy từ lần mở myobs kế tiếp.",
+  "updateRestart": "Khởi động lại",
+  "updateRestartLive": "Dừng phát và ghi hình để khởi động lại.",
+  "updateFailed": "Cập nhật không thành công",
+  "updateCheckNow": "Kiểm tra ngay",
+  "updateBadge": "Cập nhật {v}"
 }

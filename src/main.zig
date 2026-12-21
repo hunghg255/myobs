@@ -53,7 +53,10 @@ pub fn main(init: std.process.Init) !void {
     icons.install();
     backend.detect(init.arena.allocator(), io, init.environ_map);
 
-    _ = try app.newWindow(.{
+    var updates: @import("update.zig").Wire = undefined;
+    try updates.init(gpa, app, &state.update, @import("app.zig").version, init.environ_map);
+    defer updates.deinit();
+    updates.window = try app.newWindow(.{
         .title = "myobs",
         .width = 1360,
         .height = 860,
@@ -62,6 +65,7 @@ pub fn main(init: std.process.Init) !void {
         .theme = @import("ui/theme.zig").theme(state.cfg().ui.theme),
         .content = .{ .view = .init(&state, main_view.view) },
     });
+    updates.start(state.cfg().check_updates);
     try app.run();
 }
 
@@ -120,6 +124,9 @@ test {
     _ = @import("engine/live.zig");
     _ = @import("engine/recorder.zig");
     _ = @import("engine/rec_encoder.zig");
+    _ = @import("update.zig");
+    _ = @import("update_manifest.zig");
+    _ = @import("ui/update_tests.zig");
     _ = @import("engine/levels.zig");
     _ = @import("engine/audio_args.zig");
     _ = @import("engine/audio_monitor.zig");

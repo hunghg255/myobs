@@ -30,6 +30,7 @@ pub fn view(a: *App, c: *ui.Context) void {
     ui.text(c, L.t(c, .kbps, .{ .n = cfg.output.video_bitrate_kbps }), .{ .size = 11, .color = th.muted, .mono = true });
     ui.end(c);
     ui.spacer(c);
+    @import("update_view.zig").badge(a, c);
     ui.textf(c, .{ .size = 11, .color = th.muted }, "myobs {s}", .{@import("../app.zig").version});
 }
 

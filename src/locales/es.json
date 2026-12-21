@@ -225,5 +225,22 @@
   "recSameAsStream": "Igual que la emisión",
   "recHigh": "Alta",
   "recVeryHigh": "Muy alta",
-  "recLossless": "Sin pérdida (archivos grandes)"
+  "recLossless": "Sin pérdida (archivos grandes)",
+  "updateChecking": "Buscando actualizaciones…",
+  "updateLatest": "myobs {v} es la última versión.",
+  "updateAvailable": "Ya está myobs {v}",
+  "updateYouHave": "Tienes la {v}.",
+  "updateNotes": "Novedades",
+  "updateInstall": "Instalar",
+  "updateLater": "Más tarde",
+  "updateSkip": "Saltar esta versión",
+  "updateOpenPage": "Abrir la página de la versión",
+  "updateUnsigned": "Esta compilación no instala actualizaciones por sí misma. Descarga la nueva versión desde su página.",
+  "updateDownloading": "Descargando…",
+  "updateReady": "myobs {v} está instalado. Se abrirá la próxima vez que inicies myobs.",
+  "updateRestart": "Reiniciar ahora",
+  "updateRestartLive": "Detén la emisión y la grabación para reiniciar.",
+  "updateFailed": "La actualización no funcionó",
+  "updateCheckNow": "Buscar ahora",
+  "updateBadge": "Actualizar a {v}"
 }

@@ -61,7 +61,7 @@ Done means ported and tested; todo means not started.
 | `youtube/chat.rs` | `chat/youtube_chat.zig` | polling at YouTube's interval, Super Chats, YouTube's own emojis, author badges, send; quota budget and bans: todo |
 | `ui/accounts.rs`, `ui/chat.rs` | `ui/accounts_view.zig`, `ui/chat_view.zig`, `chat/hub.zig` | Settings → Accounts and the chat tab of the side panel |
 | `obs_import.rs` | `config/obs_import.zig`, `obs_files.zig` | scenes and sources with their placement, from OBS on Linux, Windows and macOS; profile, encoder, destinations and audio levels: todo |
-| `update.rs` | | todo (myzig's `updater` plugin) |
+| `update.rs`, `ui/update.rs` | `update.zig`, `update_manifest.zig`, `ui/update_view.zig`, `tools/release.zig` | done: myzig's `updater` plugin, GitHub releases, Ed25519 signatures in place of Apple's Developer ID |
 
 ## Linux and Windows
 

@@ -67,7 +67,13 @@ fn general(a: *App, c: *ui.Context) bool {
         c.changed = true;
         changed = true;
     }
-    if (ui.toggle(c, L.text(.checkUpdates), &cfg.check_updates)) changed = true;
+    ui.row(c, .{ .gap = 12, .align_items = .center });
+    if (ui.toggle(c, L.text(.checkUpdates), &cfg.check_updates)) {
+        changed = true;
+        if (a.update.actions) |act| act.automatic(act.ctx, cfg.check_updates);
+    }
+    @import("update_view.zig").checkNow(a, c);
+    ui.end(c);
     caption(c, L.text(.importObs));
     ui.text(c, L.text(.importObsHint), .{ .size = 12, .color = c.theme.muted, .wrap = true });
     if (ui.button(c, L.text(.importObsButton), .{ .size = 12, .icon = @import("icons.zig").n("folder-open"), .disabled = a.session.streaming or a.session.recording }).clicked) {

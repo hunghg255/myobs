@@ -50,6 +50,8 @@ pub const App = struct {
     /// The pipeline feeding the session (Linux and Windows).
     live: Live,
     toasts: ui.Toasts = .{},
+    /// What the updater found (`update.zig`).
+    update: @import("update.zig").Model,
     /// Twitch and YouTube sign-ins, and the unified chat.
     accounts: Accounts,
     hub: Hub,
@@ -122,10 +124,11 @@ pub const App = struct {
     duration_box: ui.SelectState = .{},
 
     pub fn init(gpa: std.mem.Allocator, io: std.Io) App {
-        return .{ .gpa = gpa, .io = io, .profile = .init(gpa), .history = .init(gpa), .live = .{ .gpa = gpa, .io = io }, .accounts = .init(gpa, io), .hub = .init(gpa, io), .monitor = .init(gpa, io) };
+        return .{ .gpa = gpa, .io = io, .profile = .init(gpa), .history = .init(gpa), .live = .{ .gpa = gpa, .io = io }, .accounts = .init(gpa, io), .hub = .init(gpa, io), .monitor = .init(gpa, io), .update = .{ .gpa = gpa } };
     }
 
     pub fn deinit(a: *App) void {
+        a.update.deinit();
         a.monitor.deinit();
         a.hub.deinit();
         a.accounts.deinit();

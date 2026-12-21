@@ -5,6 +5,7 @@
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .myzig = .{ .path = "deps/myzig" },
+        .updater = .{ .path = "deps/myzig/plugins/updater" },
     },
     .paths = .{ "build.zig", "build.zig.zon", "src", "deps", "LICENSE", "NOTICE.md" },
 }

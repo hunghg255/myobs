@@ -1,0 +1,45 @@
+# Builds a release when a tag "v<version>" is pushed, signs it for the
+# updater (`zig build release`) and publishes it. The secret
+# MYOBS_UPDATE_KEY holds the key of `zig build release -- keygen`; without
+# it (and with an empty src/update.pub) the manifests are unsigned.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Zig 0.17.0
+        run: |
+          curl -sSfL https://ziglang.org/download/0.17.0/zig-x86_64-linux-0.17.0.tar.xz | tar xJ
+          echo "$PWD/zig-x86_64-linux-0.17.0" >> "$GITHUB_PATH"
+      - name: Build
+        run: |
+          zig build -Doptimize=ReleaseSafe -Dtarget=x86_64-linux-gnu --prefix out/linux-x86_64
+          zig build -Doptimize=ReleaseSafe -Dtarget=x86_64-windows-gnu -Dwindows-gui=true --prefix out/windows-x86_64
+          zig build -Doptimize=ReleaseSafe -Dtarget=x86-windows-gnu -Dwindows-gui=true --prefix out/windows-x86
+      - name: Sign
+        env:
+          MYOBS_UPDATE_KEY: ${{ secrets.MYOBS_UPDATE_KEY }}
+        run: |
+          zig build release -- sign --version "${GITHUB_REF_NAME#v}" --out dist \
+            linux-x86_64=out/linux-x86_64/bin/myobs \
+            windows-x86_64=out/windows-x86_64/bin/myobs.exe \
+            windows-x86=out/windows-x86/bin/myobs.exe
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The executables first, the manifests last: an app never sees a
+          # manifest whose file is not there yet.
+          gh release create "$GITHUB_REF_NAME" --title "myobs ${GITHUB_REF_NAME#v}" \
+            --notes "$(awk -v v="## ${GITHUB_REF_NAME#v}" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md)" \
+            dist/myobs-*
+          gh release upload "$GITHUB_REF_NAME" dist/update-*.json
