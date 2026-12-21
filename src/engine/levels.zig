@@ -88,7 +88,9 @@ pub fn pump(io: Io, file: Io.File, parser: Parser) void {
             },
             else => return,
         };
-        if (!parser.line(l, nowMs(io))) std.log.scoped(.ffmpeg).warn("{s}", .{std.mem.trimEnd(u8, l, "\r\n")});
+        // The recording tap's output (#1) is cut on purpose when it stops.
+        if (!parser.line(l, nowMs(io)) and std.mem.indexOf(u8, l, "#1") == null)
+            std.log.scoped(.ffmpeg).warn("{s}", .{std.mem.trimEnd(u8, l, "\r\n")});
     }
 }
 

@@ -38,10 +38,10 @@ Done means ported and tested; todo means not started.
 | `ui/live_panel.rs`: destinations | `ui/live_panel.zig` | done |
 | `ui/settings.rs` | `ui/settings.zig` | general, video, output done |
 | `ui/dialogs.rs`, `ui/about.rs` | `ui/dialogs.zig` | add source, rename, About done |
-| `engine/core.rs`: compositing thread | `engine/pipeline.zig`, `plan.zig`, `live.zig` | Linux, Windows: done, both canvases (each with its own encoder), fade and fade-to-black transitions; adaptive bitrate: todo |
+| `engine/core.rs`: compositing thread | `engine/pipeline.zig`, `plan.zig`, `live.zig` | Linux, Windows: done, both canvases (each with its own encoder), fade and fade-to-black transitions; a lagging destination skips to the next keyframe (ffmpeg cannot change the bitrate live) |
 | `engine/compositor.rs` (Metal → NV12) | `engine/compositor.zig` (CPU, RGBA) | done on the CPU; a GPU path: todo |
 | `engine/devices.rs`, `capture.rs` | `engine/capture.zig`, `ffmpeg.zig` | Linux: x11grab, v4l2; Windows: gdigrab, dshow; macOS: todo |
-| `engine/video_encoder.rs` (VideoToolbox) | `engine/ffmpeg.zig` | libx264, h264_vaapi (Linux), h264_mf (Windows); HEVC: todo |
+| `engine/video_encoder.rs` (VideoToolbox) | `engine/ffmpeg.zig` | libx264, h264_vaapi (Linux), h264_mf (Windows); recording quality and codec (`rec_encoder.zig`: H.264 or HEVC, x264/x265, VA-API, MF); HEVC streaming: todo (ffmpeg 6's FLV cannot carry it) |
 | `engine/audio.rs` (mixer, AAC) | `engine/ffmpeg.zig` | PulseAudio mic and system audio (Linux), DirectShow mic (Windows), mixed by ffmpeg; meters from ffmpeg's `astats` (`engine/levels.zig`, `audio_args.zig`, `audio_monitor.zig`); volume and mute change while live through ffmpeg's `azmq` (`zmq.zig`, `volume_control.zig`) |
 | `engine/recorder.rs` (MP4/FLV) | `engine/recorder.zig` | done: the stream's packets into fragmented MP4 or FLV; a separate recording quality: todo |
 | chat source | `ui/chat_feed_view.zig`, `engine/chat_feed.zig` | done: drawn by `ui.Tester` on a thread, alpha from a black and a white pass |

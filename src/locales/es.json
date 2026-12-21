@@ -56,7 +56,7 @@
   "keyframeInterval": "Intervalo de fotogramas clave",
   "seconds": "{n} s",
   "autoReconnect": "Reconectar destinos caídos",
-  "dynamicBitrate": "Bitrate adaptativo",
+  "dynamicBitrate": "Saltar adelante si la red va lenta",
   "recordFolder": "Carpeta de grabaciones",
   "checkUpdates": "Buscar actualizaciones",
   "save": "Guardar",
@@ -219,5 +219,11 @@
   "alertRaid": "¡{who} llega en raid con {n} espectadores!",
   "alertCheer": "¡{who} ha enviado {n} bits!",
   "alertTest": "Probar alerta",
-  "alertsPreview": "Alertas"
+  "alertsPreview": "Alertas",
+  "recordQuality": "Calidad de grabación",
+  "recordCodec": "Códec de grabación",
+  "recSameAsStream": "Igual que la emisión",
+  "recHigh": "Alta",
+  "recVeryHigh": "Muy alta",
+  "recLossless": "Sin pérdida (archivos grandes)"
 }

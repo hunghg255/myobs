@@ -259,6 +259,9 @@ pub const EncoderPlan = struct {
     meter_channels: *@import("audio_args.zig").Inputs = &unused_inputs,
     /// The aux mixer's port: the sound of video files, as one more input.
     aux_port: ?u16 = null,
+    /// The recording tap's port (`rec_encoder.zig`): the mixed audio goes
+    /// there too, as PCM, for a recording at its own quality.
+    tap_port: ?u16 = null,
     /// The loopback port of an `azmq` filter that takes volume changes
     /// while the encoder runs; null where ffmpeg has none.
     control_port: ?u16 = null,
@@ -290,13 +293,17 @@ pub fn encoderArgs(a: *Args, path: []const u8, p: EncoderPlan) !void {
         try a.fmt("tcp://127.0.0.1:{d}", .{port});
     }
     const voice = @import("voice.zig");
+    // With a tap, the mix is split: one copy for the stream, one tapped.
+    const split = if (p.tap_port != null) ",asplit=2[aout][atap]" else "[aout]";
     if (in.len == 0 and p.aux_port != null) {
         try a.add(&.{"-filter_complex"});
-        try a.fmt("[{d}:a]{s}[aout]", .{ aux_index, voice.limiter });
+        try a.fmt("[{d}:a]{s}{s}", .{ aux_index, voice.limiter, split });
         try a.add(&.{ "-map", "0:v", "-map", "[aout]" });
     } else if (in.len == 0) {
         try a.add(&.{ "-re", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo" });
-        try a.add(&.{ "-map", "0:v", "-map", "1:a" });
+        if (p.tap_port != null) {
+            try a.add(&.{ "-filter_complex", "[1:a]anull,asplit=2[aout][atap]", "-map", "0:v", "-map", "[aout]" });
+        } else try a.add(&.{ "-map", "0:v", "-map", "1:a" });
     } else {
         var filter: std.ArrayList(u8) = .empty;
         try aa.meterFilter(&filter, a.arena, in, .sink);
@@ -314,7 +321,7 @@ pub fn encoderArgs(a: *Args, path: []const u8, p: EncoderPlan) !void {
         for (0..in.len) |i| try filter.print(a.arena, "[a{d}]", .{i});
         const n = in.len + @intFromBool(p.aux_port != null);
         if (p.aux_port != null) try filter.print(a.arena, "[{d}:a]", .{aux_index});
-        try filter.print(a.arena, "amix=inputs={d}:normalize=0:dropout_transition=0,{s}[aout]", .{ n, voice.limiter });
+        try filter.print(a.arena, "amix=inputs={d}:normalize=0:dropout_transition=0,{s}{s}", .{ n, voice.limiter, split });
         try a.add(&.{ "-filter_complex", filter.items, "-map", "0:v", "-map", "[aout]" });
     }
     p.meter_channels.* = in;
@@ -346,6 +353,10 @@ pub fn encoderArgs(a: *Args, path: []const u8, p: EncoderPlan) !void {
     // `-shortest`: closing the frames' pipe ends the stream, though audio
     // inputs never end.
     try a.add(&.{ "-shortest", "-f", "flv", "-flvflags", "no_duration_filesize", "pipe:1" });
+    if (p.tap_port) |port| {
+        try a.add(&.{ "-map", "[atap]", "-c:a", "pcm_f32le", "-f", "f32le", "-ar", "48000", "-ac", "2" });
+        try a.fmt("tcp://127.0.0.1:{d}", .{port});
+    }
 }
 
 pub const VideoEncoder = enum { x264, vaapi, mf };

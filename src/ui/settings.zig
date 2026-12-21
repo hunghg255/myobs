@@ -28,6 +28,7 @@ pub fn open(a: *App) void {
     a.fps_sel = std.mem.indexOfScalar(u32, &t.frame_rates, cfg.video.fps) orelse 2;
     a.abr_sel = std.mem.indexOfScalar(u32, &t.audio_bitrates, cfg.output.audio_bitrate_kbps) orelse 2;
     a.enc_sel = std.mem.indexOfScalar(t.EncoderKind, &encoders, cfg.output.encoder) orelse 0;
+    a.rq_sel = @intFromEnum(cfg.output.record_quality);
     a.vbitrate = @floatFromInt(cfg.output.video_bitrate_kbps);
     a.record_dir.set(cfg.output.record_dir);
     @import("accounts_view.zig").load(a);
@@ -139,6 +140,20 @@ fn output(a: *App, c: *ui.Context) bool {
     if (ui.segmented(c, &.{ "MP4", "FLV" }, &fmt)) {
         out.record_format = @enumFromInt(fmt);
         changed = true;
+    }
+    caption(c, L.text(.recordQuality));
+    const ql = [_][]const u8{ L.text(.recSameAsStream), L.text(.recHigh), L.text(.recVeryHigh), L.text(.recLossless) };
+    if (ui.select(c, &a.rq_sel, &ql, &a.rq_box, .{ .width = .{ .px = 220 } }).changed) {
+        out.record_quality = @enumFromInt(a.rq_sel);
+        changed = true;
+    }
+    if (out.record_quality != .same_as_stream) {
+        caption(c, L.text(.recordCodec));
+        var codec: usize = @intFromEnum(out.record_codec);
+        if (ui.segmented(c, &.{ "H.264", "HEVC" }, &codec)) {
+            out.record_codec = @enumFromInt(codec);
+            changed = true;
+        }
     }
     caption(c, L.text(.recordFolder));
     if (ui.textField(c, &a.record_dir, .{ .width = .fill, .placeholder = "~/Videos", .label = L.text(.recordFolder) }).changed) {

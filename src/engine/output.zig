@@ -12,6 +12,17 @@ const Session = @import("session.zig").Session;
 /// Packets queued past this (about 20 s at 30 fps) are dropped up to the
 /// next keyframe: a destination that cannot keep up falls behind no more.
 const max_queue = 1200;
+/// With "skip ahead when the network lags" (`dynamic_bitrate`), a
+/// destination more than this behind drops its queue and goes on from the
+/// next keyframe: the viewers see a jump, not an ever-growing delay. The
+/// encoder's bitrate stays: ffmpeg cannot change it while it runs.
+const max_lag_ms = 2000;
+
+/// How far the queue's oldest packet is behind one at `ts_ms`.
+fn lagMs(queue: []const flv.MediaPacket, ts_ms: u32) u32 {
+    if (queue.len == 0 or ts_ms < queue[0].ts_ms) return 0;
+    return ts_ms - queue[0].ts_ms;
+}
 
 const Owned = struct { pkt: flv.MediaPacket };
 
@@ -34,6 +45,8 @@ pub const Sender = struct {
     headers: std.ArrayList(flv.MediaPacket) = .empty,
     /// Video waits for a keyframe (a new connection, dropped packets).
     need_key: bool = true,
+    /// Times the queue was dropped to catch up.
+    skips: std.atomic.Value(u32) = .init(0),
     thread: ?std.Thread = null,
     last_error: [128]u8 = undefined,
     last_error_len: std.atomic.Value(usize) = .init(0),
@@ -93,7 +106,9 @@ pub const Sender = struct {
             try s.headers.append(s.gpa, copy);
             return;
         }
-        if (s.queue.items.len >= max_queue) {
+        const lag = lagMs(s.queue.items, pkt.ts_ms);
+        if (s.queue.items.len >= max_queue or (s.out.dynamic_bitrate and lag > max_lag_ms)) {
+            if (s.skips.fetchAdd(1, .monotonic) % 30 == 0) log.info("destination {d} ({s}): {d} ms behind, skipping ahead", .{ s.id, host(s.server), lag });
             for (s.queue.items) |p| s.gpa.free(p.data);
             s.queue.clearRetainingCapacity();
             s.need_key = true;
@@ -223,4 +238,13 @@ pub fn host(url: []const u8) []const u8 {
 test "the log names a server by its host only" {
     try std.testing.expectEqualStrings("a.rtmp.youtube.com", host("rtmp://a.rtmp.youtube.com/live2"));
     try std.testing.expectEqualStrings("live.example.com:1935", host("rtmps://live.example.com:1935/app?key=secret"));
+}
+
+test "a destination's lag is its queue's age" {
+    const q = [_]flv.MediaPacket{ .{ .kind = .video, .ts_ms = 1000, .data = "" }, .{ .kind = .audio, .ts_ms = 1500, .data = "" } };
+    try std.testing.expectEqual(@as(u32, 0), lagMs(&.{}, 5000));
+    try std.testing.expectEqual(@as(u32, 2500), lagMs(&q, 3500));
+    // Timestamps that start over (a new encoder) are no lag.
+    try std.testing.expectEqual(@as(u32, 0), lagMs(&q, 10));
+    try std.testing.expect(lagMs(&q, 3001 + 1000) > max_lag_ms);
 }

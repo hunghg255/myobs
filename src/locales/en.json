@@ -84,7 +84,7 @@
     }
   },
   "autoReconnect": "Reconnect dropped destinations",
-  "dynamicBitrate": "Adaptive bitrate",
+  "dynamicBitrate": "Skip ahead when the network lags",
   "recordFolder": "Recordings folder",
   "checkUpdates": "Check for updates",
   "save": "Save",
@@ -275,5 +275,11 @@
     }
   },
   "alertTest": "Test alert",
-  "alertsPreview": "Alerts"
+  "alertsPreview": "Alerts",
+  "recordQuality": "Recording quality",
+  "recordCodec": "Recording codec",
+  "recSameAsStream": "Same as stream",
+  "recHigh": "High",
+  "recVeryHigh": "Very high",
+  "recLossless": "Lossless (large files)"
 }

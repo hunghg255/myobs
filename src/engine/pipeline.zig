@@ -25,6 +25,7 @@ fn feedContent(o: Options, kind: t.SourceKind) ?chat_feed.Content {
 }
 const output = @import("output.zig");
 const Recorder = @import("recorder.zig").Recorder;
+const rec_encoder = @import("rec_encoder.zig");
 const levels_mod = @import("levels.zig");
 const zmq = @import("zmq.zig");
 const audio_args = @import("audio_args.zig");
@@ -67,6 +68,9 @@ pub const Pipeline = struct {
     sinks_mutex: Io.Mutex = .init,
     fanout: output.Fanout,
     recorder: ?Recorder = null,
+    /// A recording at its own quality and codec, with the audio's tap.
+    rec: ?*rec_encoder.RecEncoder = null,
+    tap: ?*rec_encoder.Tap = null,
     /// Metadata and sequence headers, for sinks that join later.
     headers: std.ArrayList(flv.MediaPacket) = .empty,
     stop: std.atomic.Value(bool) = .init(false),
@@ -96,6 +100,8 @@ pub const Pipeline = struct {
         const port: ?u16 = if (opts.live_volume) zmq.freePort(io) catch null else null;
         const mixer = try @import("aux_audio.zig").Mixer.start(gpa, io);
         errdefer mixer.destroy();
+        const tap: ?*rec_encoder.Tap = if (cfg.output.record_quality != .same_as_stream) try rec_encoder.Tap.start(gpa, io) else null;
+        errdefer if (tap) |tp| tp.destroy();
         try ffmpeg.encoderArgs(&args, opts.ffmpeg, .{
             .width = plan.width,
             .height = plan.height,
@@ -108,6 +114,7 @@ pub const Pipeline = struct {
             .meter_channels = &inputs,
             .control_port = port,
             .aux_port = mixer.port,
+            .tap_port = if (tap) |tp| tp.in_port else null,
         });
         p.* = .{
             .gpa = gpa,
@@ -122,6 +129,7 @@ pub const Pipeline = struct {
             .fanout = .{ .gpa = gpa },
             .meter_inputs = inputs,
             .mixer = mixer,
+            .tap = tap,
         };
         errdefer gpa.free(p.frame);
         p.encoder = try std.process.spawn(io, .{
@@ -156,6 +164,7 @@ pub const Pipeline = struct {
         if (p.compositor_thread) |th| th.join();
         if (p.encoder.stdin) |f| f.close(p.io);
         p.encoder.stdin = null;
+        if (p.tap) |tp| tp.endInput();
         if (p.reader_thread) |th| th.join();
         // Its stderr closes as it exits.
         if (p.stderr_thread) |th| th.join();
@@ -168,6 +177,8 @@ pub const Pipeline = struct {
         p.layers.deinit(p.gpa);
         p.fanout.deinit();
         if (p.recorder) |*r| r.close(p.io);
+        if (p.rec) |r| r.close();
+        if (p.tap) |tp| tp.destroy();
         for (p.headers.items) |h| p.gpa.free(h.data);
         p.headers.deinit(p.gpa);
         p.gpa.free(p.frame);
@@ -281,7 +292,20 @@ pub const Pipeline = struct {
     pub fn startRecording(p: *Pipeline, dir: Io.Dir, name: []const u8) !void {
         p.sinks_mutex.lockUncancelable(p.io);
         defer p.sinks_mutex.unlock(p.io);
-        if (p.recorder != null) return;
+        if (p.recorder != null or p.rec != null) return;
+        if (p.tap) |tp| {
+            const hw: rec_encoder.Hardware = if (p.opts.vaapi) .vaapi else if (@import("builtin").os.tag == .windows) .mf else .none;
+            p.rec = try rec_encoder.RecEncoder.start(p.gpa, p.io, p.opts.ffmpeg, .{
+                .width = p.width,
+                .height = p.height,
+                .fps = p.fps,
+                .out = p.out,
+                .hardware = hw,
+                .audio_port = tp.out_port,
+                .name = name,
+            }, dir, tp);
+            return;
+        }
         var r = try Recorder.open(p.gpa, p.io, dir, name, p.opts.ffmpeg);
         errdefer r.close(p.io);
         for (p.headers.items) |h| try r.write(h);
@@ -293,6 +317,8 @@ pub const Pipeline = struct {
         defer p.sinks_mutex.unlock(p.io);
         if (p.recorder) |*r| r.close(p.io);
         p.recorder = null;
+        if (p.rec) |r| r.close();
+        p.rec = null;
     }
 
     pub fn status(p: *Pipeline, id: u64) ?@import("session.zig").DestState {
@@ -314,6 +340,11 @@ pub const Pipeline = struct {
             p.layers_mutex.unlock(p.io);
             w.interface.writeAll(p.frame) catch return;
             w.interface.flush() catch return;
+            if (p.tap != null) {
+                p.sinks_mutex.lockUncancelable(p.io);
+                if (p.rec) |r| r.offer(p.frame);
+                p.sinks_mutex.unlock(p.io);
+            }
             _ = p.frames.fetchAdd(1, .monotonic);
             // Paced by the clock: a late frame is not waited for.
             const due = t0.nanoseconds + @as(i96, @intCast(n + 1)) * frame_ns;

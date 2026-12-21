@@ -56,7 +56,7 @@
   "keyframeInterval": "Khoảng keyframe",
   "seconds": "{n} giây",
   "autoReconnect": "Tự kết nối lại khi rớt",
-  "dynamicBitrate": "Bitrate thích ứng",
+  "dynamicBitrate": "Bỏ qua khung khi mạng chậm",
   "recordFolder": "Thư mục ghi hình",
   "checkUpdates": "Kiểm tra cập nhật",
   "save": "Lưu",
@@ -219,5 +219,11 @@
   "alertRaid": "{who} đang raid cùng {n} người xem!",
   "alertCheer": "{who} đã cheer {n} bits!",
   "alertTest": "Thử thông báo",
-  "alertsPreview": "Thông báo"
+  "alertsPreview": "Thông báo",
+  "recordQuality": "Chất lượng ghi hình",
+  "recordCodec": "Codec ghi hình",
+  "recSameAsStream": "Giống luồng phát",
+  "recHigh": "Cao",
+  "recVeryHigh": "Rất cao",
+  "recLossless": "Không nén mất (file lớn)"
 }

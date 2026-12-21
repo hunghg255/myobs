@@ -154,3 +154,37 @@ test "an Alerts source is drawn into the stream" {
         gpa.free(r.stderr);
     }
 }
+
+test "a recording at its own quality: HEVC in MP4, with the stream's sound" {
+    const gpa = std.testing.allocator;
+    const io = std.testing.io;
+    const exe = ffmpeg.exe(null);
+    if (!ffmpeg.available(gpa, io, exe) or !ffmpeg.hasEncoder(gpa, io, exe, "libx265")) return error.SkipZigTest;
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var sources = [_]t.Source{.{ .id = 1, .kind = .{ .color = .{} }, .w = 160, .h = 90 }};
+    const scene: t.Scene = .{ .sources = &sources };
+    var cfg: t.Config = .{};
+    cfg.video = .{ .width = 160, .height = 90, .fps = 15 };
+    cfg.output.encoder = .h264_software;
+    cfg.output.record_quality = .high;
+    cfg.output.record_codec = .hevc;
+    const plan = try Plan.build(gpa, cfg, &scene, .main);
+    defer plan.deinit(gpa);
+    const p = try Pipeline.start(gpa, io, cfg, plan, .{ .ffmpeg = exe, .fake = true });
+    try std.testing.expect(p.tap != null);
+    try p.startRecording(tmp.dir, "out.mp4");
+    try std.testing.expect(p.rec != null);
+    try std.Io.sleep(io, .fromMilliseconds(3000), .awake);
+    p.destroy();
+
+    var ob: [128]u8 = undefined;
+    const out = try std.fmt.bufPrint(&ob, ".zig-cache/tmp/{s}/out.mp4", .{tmp.sub_path});
+    const r = try std.process.run(gpa, io, .{ .argv = &.{ exe, "-hide_banner", "-nostdin", "-i", out } });
+    defer gpa.free(r.stdout);
+    defer gpa.free(r.stderr);
+    try std.testing.expect(std.mem.indexOf(u8, r.stderr, "Video: hevc") != null);
+    try std.testing.expect(std.mem.indexOf(u8, r.stderr, "Audio: aac") != null);
+    // The fake microphone's tone came through the tap.
+    try std.testing.expect(try toneLevel(gpa, io, exe, out, 440) > -40);
+}

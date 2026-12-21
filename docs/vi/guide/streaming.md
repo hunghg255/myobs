@@ -20,6 +20,18 @@ Thời gian chờ tăng từ 1 giây tới 30 giây, tối đa 60 lần thử. K
 lại, metadata và sequence header được gửi lại, video tiếp tục từ
 keyframe kế tiếp.
 
+## Khi mạng chậm
+
+**Bỏ qua khung khi mạng chậm** (Settings → Output, bật sẵn) giữ một điểm
+phát chậm gần với thời gian thực:
+
+- Điểm phát chậm hơn 2 giây sẽ bỏ phần đang xếp hàng.
+- Nó phát tiếp từ keyframe kế tiếp. Người xem thấy hình nhảy một chút.
+- Các điểm phát khác không bị ảnh hưởng.
+
+Bitrate không đổi: ffmpeg không đổi được bitrate khi đang chạy. Khi tắt
+công tắc này, điểm phát có thể chậm tới khoảng 20 giây rồi mới bỏ qua.
+
 ## Canvas dọc
 
 Bật **Vertical canvas** trong Settings → Video. Một canvas thứ hai hiện
@@ -33,10 +45,27 @@ cạnh canvas chính.
 
 ## Ghi hình
 
-File ghi chứa đúng các gói của luồng phát canvas chính: không mã hoá lần
-hai, không tốn thêm CPU. Có thể vừa phát vừa ghi, hoặc chỉ ghi.
-Mặc định là MP4 ghi theo đoạn (máy tắt đột ngột vẫn xem được); FLV chọn
-trong Settings → Output.
+Có thể vừa phát vừa ghi, hoặc chỉ ghi. Mặc định là MP4 ghi theo đoạn
+(máy tắt đột ngột vẫn xem được); FLV chọn trong Settings → Output.
+
+**Chất lượng ghi hình** (Settings → Output) chọn cách ghi:
+
+| Chất lượng | Cách ghi | Chi phí |
+|---|---|---|
+| Giống luồng phát (mặc định) | giữ nguyên các gói của luồng phát | không tốn thêm CPU |
+| Cao | bộ mã hoá thứ hai, mức 18 (CRF của x264) | thêm một lần mã hoá |
+| Rất cao | mức 14 | tốn CPU hơn, file lớn hơn |
+| Không nén mất | lossless | file rất lớn |
+
+Bộ mã hoá thứ hai nhận khung hình đã ghép và âm thanh đã trộn của luồng
+phát. Khi dùng nó, **Codec ghi hình** chọn H.264 hoặc HEVC. HEVC cần
+MP4; file FLV luôn là H.264.
+
+- Với **H.264 (hardware)**, nó dùng VA-API (Linux) hoặc Media Foundation
+  (Windows) nếu có, không thì x264 hoặc x265.
+- Khi máy không theo kịp, file ghi bị bỏ bớt khung hình. Luồng phát
+  không bao giờ bị chậm theo.
+- Thay đổi chất lượng có hiệu lực từ lần phát hoặc ghi kế tiếp.
 
 ## Bộ mã hoá
 

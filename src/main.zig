@@ -119,6 +119,7 @@ test {
     _ = @import("engine/pipeline_test.zig");
     _ = @import("engine/live.zig");
     _ = @import("engine/recorder.zig");
+    _ = @import("engine/rec_encoder.zig");
     _ = @import("engine/levels.zig");
     _ = @import("engine/audio_args.zig");
     _ = @import("engine/audio_monitor.zig");

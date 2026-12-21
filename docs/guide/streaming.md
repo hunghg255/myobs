@@ -21,6 +21,19 @@ Output). Waits grow from 1 s to 30 s, for up to 60 attempts. On
 reconnecting, the metadata and the sequence headers are sent again, and
 video resumes at the next keyframe.
 
+## When the network lags
+
+**Skip ahead when the network lags** (Settings → Output, on by default)
+keeps a slow destination near live:
+
+- A destination more than 2 s behind drops what it has queued.
+- It goes on from the next keyframe. Viewers see a short jump.
+- The other destinations are not touched.
+
+The bitrate does not change: ffmpeg cannot change it while it runs. With
+the switch off, a destination falls up to about 20 s behind before it
+skips.
+
 ## The vertical canvas
 
 Turn on **Vertical canvas** in Settings → Video. A second canvas appears
@@ -34,10 +47,27 @@ next to the main one.
 
 ## Recording
 
-The recording holds the same packets as the main canvas's stream: no
-second encode, no extra CPU. Record and stream at the same time, or
-record alone. MP4 (fragmented, playable after a crash) is the default;
-FLV is in Settings → Output.
+Record and stream at the same time, or record alone. MP4 (fragmented,
+playable after a crash) is the default; FLV is in Settings → Output.
+
+**Recording quality** (Settings → Output) chooses how:
+
+| Quality | How | Cost |
+|---|---|---|
+| Same as stream (default) | the stream's packets, as they are | no extra CPU |
+| High | a second encoder, quality 18 (x264 CRF) | one more encode |
+| Very high | quality 14 | more CPU, larger files |
+| Lossless | lossless | very large files |
+
+The second encoder gets the composited frames and the stream's mixed
+sound. With it, **Recording codec** chooses H.264 or HEVC. HEVC needs
+MP4; an FLV recording is always H.264.
+
+- With **H.264 (hardware)**, it uses VA-API (Linux) or Media Foundation
+  (Windows) when there is one, else x264 or x265.
+- When the machine cannot keep up, it drops frames from the recording.
+  The stream is never held back.
+- The quality setting applies the next time you go live or record.
 
 ## Encoders
 

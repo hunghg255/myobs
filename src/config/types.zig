@@ -165,7 +165,7 @@ pub const OutputSettings = struct {
     /// Empty: the user's videos folder.
     record_dir: []const u8 = "",
     record_format: RecordFormat = .mp4,
-    record_quality: RecordQuality = .high,
+    record_quality: RecordQuality = .same_as_stream,
     record_codec: RecordCodec = .hevc,
     auto_reconnect: bool = true,
     max_reconnect_attempts: u32 = 60,

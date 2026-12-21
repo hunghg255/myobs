@@ -166,7 +166,7 @@ pub const Mixer = struct {
 };
 
 /// Connects to `port` and hangs up, to end a pending accept.
-fn wake(io: Io, port: u16) void {
+pub fn wake(io: Io, port: u16) void {
     const addr: Io.net.IpAddress = .{ .ip4 = .loopback(port) };
     const s = addr.connect(io, .{ .mode = .stream }) catch return;
     s.close(io);
