@@ -1,0 +1,3 @@
+[submodule "deps/myzig"]
+	path = deps/myzig
+	url = https://github.com/hunghg255/myzig

@@ -1,0 +1,125 @@
+{
+  "@@locale": "en",
+  "goLive": "Go live",
+  "stopLive": "End stream",
+  "record": "Record",
+  "stopRecord": "Stop recording",
+  "live": "LIVE",
+  "recording": "REC",
+  "settings": "Settings",
+  "about": "About",
+  "scenes": "Scenes",
+  "sources": "Sources",
+  "audio": "Audio",
+  "transition": "Transition",
+  "destinations": "Destinations",
+  "addScene": "Add scene",
+  "sceneN": "Scene {n}",
+  "@sceneN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "rename": "Rename",
+  "remove": "Remove",
+  "duplicate": "Duplicate",
+  "forward": "Bring forward",
+  "backward": "Send backward",
+  "addSource": "Add source",
+  "name": "Name",
+  "show": "Show",
+  "hide": "Hide",
+  "lock": "Lock",
+  "unlock": "Unlock",
+  "mic": "Microphone",
+  "systemAudio": "System audio",
+  "mute": "Mute",
+  "cut": "Cut",
+  "fade": "Fade",
+  "fadeToBlack": "Fade to black",
+  "durationMs": "{ms} ms",
+  "@durationMs": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "horizontal": "Horizontal",
+  "vertical": "Vertical",
+  "addDestination": "Add destination",
+  "server": "Server",
+  "streamKey": "Stream key",
+  "canvas": "Canvas",
+  "noDestinations": "Add where to stream: YouTube, Twitch, Kick, TikTok or any RTMP server.",
+  "noSources": "No sources in this scene.",
+  "general": "General",
+  "video": "Video",
+  "output": "Output",
+  "language": "Language",
+  "systemLanguage": "System",
+  "resolution": "Resolution",
+  "frameRate": "Frame rate",
+  "verticalCanvas": "Vertical canvas (TikTok, Instagram, Shorts)",
+  "videoBitrate": "Video bitrate",
+  "audioBitrate": "Audio bitrate",
+  "kbps": "{n} kbps",
+  "@kbps": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "encoder": "Encoder",
+  "keyframeInterval": "Keyframe interval",
+  "seconds": "{n} s",
+  "@seconds": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "autoReconnect": "Reconnect dropped destinations",
+  "dynamicBitrate": "Adaptive bitrate",
+  "recordFolder": "Recordings folder",
+  "checkUpdates": "Check for updates",
+  "save": "Save",
+  "cancel": "Cancel",
+  "close": "Close",
+  "add": "Add",
+  "srcDisplay": "Screen",
+  "srcWindow": "Window",
+  "srcCamera": "Camera",
+  "srcImage": "Image",
+  "srcVideo": "Video file",
+  "srcColor": "Color",
+  "srcText": "Text",
+  "srcCountdown": "Countdown",
+  "srcChatFeed": "Chat",
+  "srcBrowser": "Web page",
+  "textField": "Text",
+  "colorField": "Color (hex)",
+  "pathField": "File",
+  "urlField": "URL",
+  "minutes": "Minutes",
+  "notOnPlatform": "Not captured on this platform yet",
+  "encoderMissing": "This platform has no video encoder in myobs yet",
+  "noEnabledDestinations": "Enable at least one destination with a stream key",
+  "tagline": "Go live everywhere at once.",
+  "license": "Free software under the GNU GPL v3.",
+  "builtWith": "Built in Zig with myzig.",
+  "version": "Version {v}",
+  "selected": "Selected: {name}",
+  "position": "Position",
+  "size": "Size",
+  "opacity": "Opacity",
+  "fit": "Fit to canvas",
+  "statusIdle": "Ready",
+  "statusConnecting": "Connecting…",
+  "statusLive": "Live",
+  "statusError": "Error"
+}

@@ -1,0 +1,10 @@
+.{
+    .name = .myobs,
+    .version = "0.1.0",
+    .fingerprint = 0x6cfb0e49c72dc0a2,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .myzig = .{ .path = "deps/myzig" },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "src", "deps", "LICENSE", "NOTICE.md" },
+}

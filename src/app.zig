@@ -1,0 +1,104 @@
+//! The app's state: the profile, what is selected, the dialogs' fields and
+//! the live session. Views read and change it; `commit` saves the profile.
+const std = @import("std");
+const myzig = @import("myzig");
+const ui = myzig.ui;
+const t = @import("config/types.zig");
+const Profile = @import("config/profile.zig").Profile;
+const Session = @import("engine/session.zig").Session;
+
+pub const version = "0.1.0";
+
+pub const Drag = struct {
+    source: u64,
+    canvas: t.Canvas,
+    mouse: ui.Point,
+    x: f32,
+    y: f32,
+    scale: f32,
+};
+
+pub const App = struct {
+    gpa: std.mem.Allocator,
+    io: std.Io,
+    profile: Profile,
+    /// Where the profile is saved; null in tests and headless checks.
+    dir: ?std.Io.Dir = null,
+    selected_source: u64 = 0,
+    session: Session = .{},
+    toasts: ui.Toasts = .{},
+    drag: ?Drag = null,
+    /// Milliseconds of a monotonic clock, set each frame (the elapsed times).
+    now_ms: i64 = 0,
+
+    // Menus and dialogs.
+    add_source_menu: ui.Menu = .{},
+    add_dest_menu: ui.Menu = .{},
+    settings: ui.OverlayState = .{},
+    settings_tab: usize = 0,
+    about: ui.OverlayState = .{},
+    add_source: ui.OverlayState = .{},
+    add_kind: t.SourceKind.Tag = .text,
+    add_name: ui.TextBuffer = .{},
+    add_value: ui.TextBuffer = .{},
+    rename: ui.OverlayState = .{},
+    rename_scene: u64 = 0,
+    rename_buf: ui.TextBuffer = .{},
+    /// The destination whose fields are open in the live panel.
+    edit_dest: u64 = 0,
+    dest_name: ui.TextBuffer = .{},
+    dest_server: ui.TextBuffer = .{},
+    dest_key: ui.TextBuffer = .{},
+
+    // Settings' fields.
+    lang_sel: usize = 0,
+    lang_box: ui.SelectState = .{},
+    res_sel: usize = 1,
+    res_box: ui.SelectState = .{},
+    fps_sel: usize = 2,
+    fps_box: ui.SelectState = .{},
+    vres_sel: usize = 1,
+    vres_box: ui.SelectState = .{},
+    abr_sel: usize = 2,
+    abr_box: ui.SelectState = .{},
+    enc_sel: usize = 0,
+    enc_box: ui.SelectState = .{},
+    vbitrate: f32 = 6000,
+    record_dir: ui.TextBuffer = .{},
+    transition_box: ui.SelectState = .{},
+    duration_box: ui.SelectState = .{},
+
+    pub fn init(gpa: std.mem.Allocator, io: std.Io) App {
+        return .{ .gpa = gpa, .io = io, .profile = .init(gpa) };
+    }
+
+    pub fn deinit(a: *App) void {
+        a.profile.deinit();
+    }
+
+    pub fn cfg(a: *App) *t.Config {
+        return &a.profile.cfg;
+    }
+
+    /// The scene shown, if any.
+    pub fn scene(a: *App) ?*t.Scene {
+        return a.profile.activeScene();
+    }
+
+    pub fn selectedSource(a: *App) ?*t.Source {
+        const s = a.scene() orelse return null;
+        return a.profile.source(s.id, a.selected_source);
+    }
+
+    /// Saves the profile after an edit; a failure shows a toast.
+    pub fn commit(a: *App) void {
+        const dir = a.dir orelse return;
+        a.profile.save(a.io, dir) catch |e| {
+            _ = a.toasts.add(.{ .title = "Could not save the profile", .description = @errorName(e), .kind = .@"error" });
+        };
+    }
+
+    pub fn toastError(a: *App, title: []const u8) void {
+        _ = a.toasts.add(.{ .title = title, .kind = .@"error", .timeout = 5 });
+    }
+};

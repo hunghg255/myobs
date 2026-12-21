@@ -1,0 +1,64 @@
+//! myobs: go live everywhere at once, a port of Midulive to Zig and myzig.
+//! Based on Midulive by midudev (https://github.com/midudev/midulive).
+//! Midulive: Copyright © 2026 Miguel Ángel Durán (midudev). GPL-3.0 with
+//! additional terms: see NOTICE.md.
+const std = @import("std");
+const myzig = @import("myzig");
+const ui = myzig.ui;
+const App = @import("app.zig").App;
+const main_view = @import("ui/main_view.zig");
+const i18n = @import("i18n.zig");
+const icons = @import("ui/icons.zig");
+
+pub fn main(init: std.process.Init) !void {
+    const gpa = init.gpa;
+    const io = init.io;
+    const app = try myzig.App.create(init, .{ .name = "myobs" });
+    defer app.destroy();
+
+    var state = App.init(gpa, io);
+    defer state.deinit();
+    const dir_path = try myzig.appPath(gpa, .config, "myobs");
+    defer gpa.free(dir_path);
+    var dir = try std.Io.Dir.cwd().openDir(io, dir_path, .{});
+    defer dir.close(io);
+    state.dir = dir;
+    state.profile.load(io, dir) catch |e| switch (e) {
+        error.FileNotFound => {
+            try state.profile.initDefault();
+            state.commit();
+        },
+        else => {
+            std.log.err("the profile could not be read ({s}); starting a new one", .{@errorName(e)});
+            try state.profile.initDefault();
+        },
+    };
+    i18n.apply(gpa, state.profile.cfg.ui.language);
+    icons.install();
+
+    _ = try app.newWindow(.{
+        .title = "myobs",
+        .width = 1360,
+        .height = 860,
+        .min_width = 960,
+        .min_height = 640,
+        .theme = ui.Theme.dark_theme,
+        .content = .{ .view = .init(&state, main_view.view) },
+    });
+    try app.run();
+}
+
+test {
+    _ = @import("engine/amf.zig");
+    _ = @import("engine/flv.zig");
+    _ = @import("engine/rtmp_chunk.zig");
+    _ = @import("engine/rtmp.zig");
+    _ = @import("engine/rtmp_net.zig");
+    _ = @import("engine/session.zig");
+    _ = @import("config/geometry.zig");
+    _ = @import("config/profile.zig");
+    _ = @import("i18n.zig");
+    _ = @import("ui/dialogs.zig");
+    _ = @import("ui/tests.zig");
+    _ = @import("ui/icons.zig");
+}
