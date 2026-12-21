@@ -106,5 +106,6 @@
   "iconBold": "Đậm",
   "noDestinationsTitle": "Chưa có điểm phát nào",
   "encoderReady": "Bộ mã hoá sẵn sàng (ffmpeg)",
-  "encoderNone": "Chưa có bộ mã hoá: hãy cài ffmpeg"
+  "encoderNone": "Chưa có bộ mã hoá: hãy cài ffmpeg",
+  "recordFormat": "Định dạng file ghi"
 }

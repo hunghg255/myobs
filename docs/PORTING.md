@@ -43,7 +43,7 @@ Done means ported and tested; todo means not started.
 | `engine/devices.rs`, `capture.rs` | `engine/capture.zig`, `ffmpeg.zig` | Linux: x11grab, v4l2; Windows: gdigrab, dshow; macOS: todo |
 | `engine/video_encoder.rs` (VideoToolbox) | `engine/ffmpeg.zig` | libx264, h264_vaapi (Linux), h264_mf (Windows); HEVC: todo |
 | `engine/audio.rs` (mixer, AAC) | `engine/ffmpeg.zig` | PulseAudio mic and system audio (Linux), DirectShow mic (Windows), mixed by ffmpeg; meters: todo |
-| `engine/recorder.rs` (MP4/FLV) | `engine/pipeline.zig` (`Recorder`) | FLV of the stream's packets done; MP4 and a separate quality: todo |
+| `engine/recorder.rs` (MP4/FLV) | `engine/recorder.zig` | done: the stream's packets into fragmented MP4 or FLV; a separate recording quality: todo |
 | `engine/browser.rs` (offscreen WKWebView) | | todo |
 | `engine/segment.rs` (Vision background removal) | | todo |
 | `engine/enhanced.rs` (Twitch Enhanced Broadcasting) | | todo |
@@ -63,7 +63,7 @@ There, ffmpeg does what Midulive's macOS frameworks do, as child processes
 | Encoding | one ffmpeg (`ffmpeg.encoderArgs`) | RGBA on stdin plus audio inputs, FLV (H.264, AAC) on stdout |
 | Packets | a Zig thread (`flv_reader.zig`) | metadata replaced with myobs's, headers kept for late joiners |
 | Sending | a Zig thread per destination (`output.zig`) | RTMP or RTMPS, reconnecting with backoff |
-| Recording | the packet thread (`Recorder`) | the same packets into an FLV file, no second encode |
+| Recording | the packet thread (`recorder.zig`) | the same packets into fragmented MP4 (remuxed by ffmpeg) or FLV, no second encode |
 
 `backend.detect` turns the sources on at startup when `ffmpeg -version`
 runs (`MYOBS_FFMPEG` names another ffmpeg). `MYOBS_FAKE_CAPTURE=1` replaces

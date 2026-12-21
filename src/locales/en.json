@@ -134,5 +134,6 @@
   "iconBold": "Bold",
   "noDestinationsTitle": "No destinations yet",
   "encoderReady": "Encoder ready (ffmpeg)",
-  "encoderNone": "No encoder: install ffmpeg"
+  "encoderNone": "No encoder: install ffmpeg",
+  "recordFormat": "Recording format"
 }

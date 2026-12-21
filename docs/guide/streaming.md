@@ -36,7 +36,8 @@ next to the main one.
 
 The recording holds the same packets as the main canvas's stream: no
 second encode, no extra CPU. Record and stream at the same time, or
-record alone.
+record alone. MP4 (fragmented, playable after a crash) is the default;
+FLV is in Settings → Output.
 
 ## Encoders
 

@@ -43,7 +43,9 @@ thấy ffmpeg. Nếu hiện **No encoder**, hãy cài ffmpeg rồi mở lại my
 
 Bấm **Record**. File nằm trong `~/Videos` (`%USERPROFILE%\Videos` trên
 Windows), hoặc thư mục đặt trong **Settings → Output**. Tên file có dạng
-`myobs-<ngày>_<giờ>.flv`.
+`myobs-<ngày>_<giờ>.mp4`. File MP4 ghi theo từng đoạn (fragmented), nên
+máy tắt đột ngột thì file vẫn xem được. Settings → Output có thêm lựa
+chọn FLV.
 
 ## Chạy thử không cần thiết bị
 

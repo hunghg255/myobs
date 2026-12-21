@@ -105,3 +105,30 @@ test "text and countdowns are drawn by ffmpeg at the box's size" {
         try std.testing.expect(drawn > 100 and drawn < 240 * 60 / 2);
     }
 }
+
+test "records fragmented MP4 through ffmpeg" {
+    const gpa = std.testing.allocator;
+    const io = std.testing.io;
+    const exe = ffmpeg.exe(null);
+    if (!ffmpeg.available(gpa, io, exe)) return error.SkipZigTest;
+    var sources = [_]t.Source{.{ .id = 1, .kind = .{ .display = .{} }, .w = 320, .h = 180 }};
+    const scene: t.Scene = .{ .sources = &sources };
+    var cfg: t.Config = .{};
+    cfg.video = .{ .width = 320, .height = 180, .fps = 15 };
+    cfg.output.encoder = .h264_software;
+    cfg.output.keyframe_interval_sec = 1;
+    const plan = try Plan.build(gpa, cfg, &scene, .main);
+    defer plan.deinit(gpa);
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const p = try Pipeline.start(gpa, io, cfg, plan, .{ .ffmpeg = exe, .fake = true });
+    try p.startRecording(tmp.dir, "out.mp4");
+    var waited: u32 = 0;
+    while (p.packets.load(.monotonic) < 40 and waited < 100) : (waited += 1) try std.Io.sleep(io, .fromMilliseconds(100), .awake);
+    p.destroy();
+    const data = try tmp.dir.readFileAlloc(io, "out.mp4", gpa, .limited(64 << 20));
+    defer gpa.free(data);
+    try std.testing.expect(data.len > 1000);
+    try std.testing.expectEqualStrings("ftyp", data[4..8]);
+    try std.testing.expect(std.mem.indexOf(u8, data, "moof") != null);
+}

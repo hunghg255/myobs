@@ -25,7 +25,7 @@ Go live everywhere at once: a streaming studio in Zig, ported from
 - On Linux and Windows: go live and record. ffmpeg captures the screen,
   windows and cameras and encodes H.264 and AAC; myobs composites the
   scene, sends to every destination at once (reconnecting when one drops)
-  and records the same stream to FLV.
+  and records the same stream to MP4 or FLV.
 
 macOS capture and encoding are not ported yet: there, captured sources
 show a placeholder. See [docs/PORTING.md](docs/PORTING.md) for the status,

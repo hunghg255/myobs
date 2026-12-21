@@ -126,8 +126,14 @@ fn output(a: *App, c: *ui.Context) bool {
     }
     if (ui.toggle(c, L.text(.autoReconnect), &out.auto_reconnect)) changed = true;
     if (ui.toggle(c, L.text(.dynamicBitrate), &out.dynamic_bitrate)) changed = true;
+    caption(c, L.text(.recordFormat));
+    var fmt: usize = @intFromEnum(out.record_format);
+    if (ui.segmented(c, &.{ "MP4", "FLV" }, &fmt)) {
+        out.record_format = @enumFromInt(fmt);
+        changed = true;
+    }
     caption(c, L.text(.recordFolder));
-    if (ui.textField(c, &a.record_dir, .{ .width = .fill, .placeholder = "~/Movies", .label = L.text(.recordFolder) }).changed) {
+    if (ui.textField(c, &a.record_dir, .{ .width = .fill, .placeholder = "~/Videos", .label = L.text(.recordFolder) }).changed) {
         out.record_dir = a.profile.dupe(a.record_dir.text()) catch out.record_dir;
         changed = true;
     }

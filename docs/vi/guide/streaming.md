@@ -35,6 +35,8 @@ cạnh canvas chính.
 
 File ghi chứa đúng các gói của luồng phát canvas chính: không mã hoá lần
 hai, không tốn thêm CPU. Có thể vừa phát vừa ghi, hoặc chỉ ghi.
+Mặc định là MP4 ghi theo đoạn (máy tắt đột ngột vẫn xem được); FLV chọn
+trong Settings → Output.
 
 ## Bộ mã hoá
 

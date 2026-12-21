@@ -106,5 +106,6 @@
   "iconBold": "Gruesos",
   "noDestinationsTitle": "Aún no hay destinos",
   "encoderReady": "Codificador listo (ffmpeg)",
-  "encoderNone": "Sin codificador: instala ffmpeg"
+  "encoderNone": "Sin codificador: instala ffmpeg",
+  "recordFormat": "Formato de grabación"
 }

@@ -12,6 +12,7 @@ const ffmpeg = @import("ffmpeg.zig");
 const comp = @import("compositor.zig");
 const Capture = @import("capture.zig").Capture;
 const output = @import("output.zig");
+const Recorder = @import("recorder.zig").Recorder;
 const plan_mod = @import("plan.zig");
 pub const Plan = plan_mod.Plan;
 
@@ -183,11 +184,13 @@ pub const Pipeline = struct {
         o.deinit();
     }
 
+    /// Records into `dir`/`name`: MP4 when the name ends so (remuxed by
+    /// ffmpeg), else FLV.
     pub fn startRecording(p: *Pipeline, dir: Io.Dir, name: []const u8) !void {
         p.sinks_mutex.lockUncancelable(p.io);
         defer p.sinks_mutex.unlock(p.io);
         if (p.recorder != null) return;
-        var r = try Recorder.open(p.gpa, p.io, dir, name);
+        var r = try Recorder.open(p.gpa, p.io, dir, name, p.opts.ffmpeg);
         errdefer r.close(p.io);
         for (p.headers.items) |h| try r.write(h);
         p.recorder = r;
@@ -293,35 +296,5 @@ pub const Pipeline = struct {
             return;
         };
         try p.headers.append(p.gpa, copy);
-    }
-};
-
-/// A recording: the stream's packets in an FLV file, no second encode.
-pub const Recorder = struct {
-    file: Io.File,
-    buf: []u8,
-    w: Io.File.Writer,
-    gpa: std.mem.Allocator,
-
-    pub fn open(gpa: std.mem.Allocator, io: Io, dir: Io.Dir, name: []const u8) !Recorder {
-        const file = try dir.createFile(io, name, .{});
-        errdefer file.close(io);
-        const buf = try gpa.alloc(u8, 256 * 1024);
-        var r: Recorder = .{ .file = file, .buf = buf, .w = file.writerStreaming(io, buf), .gpa = gpa };
-        try (flv_reader.Writer{ .out = &r.w.interface }).header(true, true);
-        return r;
-    }
-
-    pub fn write(r: *Recorder, pkt: flv.MediaPacket) !void {
-        // A file's metadata has no `@setDataFrame`: skip that first string.
-        var data = pkt.data;
-        if (pkt.kind == .script and data.len > 16 and std.mem.eql(u8, data[3..16], "@setDataFrame")) data = data[16..];
-        try (flv_reader.Writer{ .out = &r.w.interface }).tag(pkt.kind, pkt.ts_ms, data);
-    }
-
-    pub fn close(r: *Recorder, io: Io) void {
-        r.w.interface.flush() catch {};
-        r.file.close(io);
-        r.gpa.free(r.buf);
     }
 };

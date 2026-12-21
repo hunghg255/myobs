@@ -81,7 +81,7 @@ pub const Live = struct {
         var dir = try Io.Dir.cwd().openDir(l.io, dir_path, .{});
         defer dir.close(l.io);
         var name_buf: [64]u8 = undefined;
-        const name = try recordName(&name_buf, wall_s);
+        const name = try recordName(&name_buf, wall_s, cfg.output.record_format);
         const p = try l.ensure(cfg, scene, .main);
         l.recording = true;
         errdefer l.stopRecording();
@@ -115,14 +115,14 @@ pub const Live = struct {
     }
 };
 
-/// `myobs-2026-12-21_14-05-09.flv`, in UTC.
-pub fn recordName(buf: []u8, wall_s: i64) ![]const u8 {
+/// `myobs-2026-12-21_14-05-09.mp4`, in UTC.
+pub fn recordName(buf: []u8, wall_s: i64, format: t.RecordFormat) ![]const u8 {
     const es: std.time.epoch.EpochSeconds = .{ .secs = @intCast(@max(wall_s, 0)) };
     const day = es.getEpochDay().calculateYearDay();
     const md = day.calculateMonthDay();
     const ds = es.getDaySeconds();
-    return std.fmt.bufPrint(buf, "myobs-{d}-{d:0>2}-{d:0>2}_{d:0>2}-{d:0>2}-{d:0>2}.flv", .{
-        day.year, md.month.numeric(), md.day_index + 1, ds.getHoursIntoDay(), ds.getMinutesIntoHour(), ds.getSecondsIntoMinute(),
+    return std.fmt.bufPrint(buf, "myobs-{d}-{d:0>2}-{d:0>2}_{d:0>2}-{d:0>2}-{d:0>2}.{t}", .{
+        day.year, md.month.numeric(), md.day_index + 1, ds.getHoursIntoDay(), ds.getMinutesIntoHour(), ds.getSecondsIntoMinute(), format,
     });
 }
 
@@ -158,7 +158,7 @@ fn hashPlan(p: Plan) u64 {
 
 test "recordings are named by the time" {
     var buf: [64]u8 = undefined;
-    try std.testing.expectEqualStrings("myobs-2026-12-21_14-05-09.flv", try recordName(&buf, 1797861909));
+    try std.testing.expectEqualStrings("myobs-2026-12-21_14-05-09.mp4", try recordName(&buf, 1797861909, .mp4));
 }
 
 test "each canvas streams to its own destinations" {

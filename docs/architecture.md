@@ -14,7 +14,7 @@ ffmpeg processes.
 | Encoding | one ffmpeg per canvas: RGBA in, FLV out | `src/engine/ffmpeg.zig` |
 | Packets | a Zig thread reading the FLV | `src/engine/flv_reader.zig` |
 | Sending | a Zig thread per destination, RTMP or RTMPS | `src/engine/output.zig`, `rtmp.zig` |
-| Recording | the packet thread, into an FLV file | `src/engine/pipeline.zig` |
+| Recording | the packet thread: FLV, or fragmented MP4 through `ffmpeg -c copy` | `src/engine/recorder.zig` |
 
 `src/engine/live.zig` starts a canvas's pipeline when Go live or Record
 needs it, and stops it when nothing does. Scene edits reach the running

@@ -152,6 +152,9 @@ pub const TransitionSettings = struct {
     }
 };
 
+/// The recording's container: fragmented MP4 (playable after a crash) or FLV.
+pub const RecordFormat = enum { mp4, flv };
+
 pub const OutputSettings = struct {
     encoder: EncoderKind = .h264_hardware,
     rate_control: RateControl = .cbr,
@@ -161,6 +164,7 @@ pub const OutputSettings = struct {
     audio_bitrate_kbps: u32 = 160,
     /// Empty: the user's videos folder.
     record_dir: []const u8 = "",
+    record_format: RecordFormat = .mp4,
     record_quality: RecordQuality = .high,
     record_codec: RecordCodec = .hevc,
     auto_reconnect: bool = true,

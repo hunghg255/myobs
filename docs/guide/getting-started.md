@@ -42,7 +42,8 @@ ffmpeg. If it shows **No encoder**, install ffmpeg and start myobs again.
 
 Press **Record**. The file goes to `~/Videos` (`%USERPROFILE%\Videos` on
 Windows), or to the folder set in **Settings → Output**. It is named
-`myobs-<date>_<time>.flv`.
+`myobs-<date>_<time>.mp4`. MP4 is fragmented: the file stays playable if
+the machine stops mid-recording. Settings → Output also offers FLV.
 
 ## Try it without devices
 

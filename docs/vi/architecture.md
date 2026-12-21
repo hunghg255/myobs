@@ -14,7 +14,7 @@ chạy trong các tiến trình ffmpeg.
 | Mã hoá | mỗi canvas một ffmpeg: nhận RGBA, xuất FLV | `src/engine/ffmpeg.zig` |
 | Đọc gói | một thread Zig đọc FLV | `src/engine/flv_reader.zig` |
 | Gửi đi | mỗi điểm phát một thread Zig, RTMP hoặc RTMPS | `src/engine/output.zig`, `rtmp.zig` |
-| Ghi hình | thread đọc gói, ghi ra file FLV | `src/engine/pipeline.zig` |
+| Ghi hình | thread đọc gói: ghi FLV, hoặc MP4 theo đoạn qua `ffmpeg -c copy` | `src/engine/recorder.zig` |
 
 `src/engine/live.zig` khởi động pipeline của một canvas khi Go live hoặc
 Record cần đến, và dừng nó khi không còn ai dùng. Sửa scene lúc đang phát

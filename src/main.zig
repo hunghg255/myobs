@@ -68,6 +68,7 @@ test {
     _ = @import("engine/pipeline.zig");
     _ = @import("engine/pipeline_test.zig");
     _ = @import("engine/live.zig");
+    _ = @import("engine/recorder.zig");
     _ = @import("config/geometry.zig");
     _ = @import("config/profile.zig");
     _ = @import("i18n.zig");
