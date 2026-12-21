@@ -13,6 +13,9 @@ pub const Counts = struct {
     /// The key the publisher used, once it published.
     published: std.atomic.Value(bool) = .init(false),
     last_video_ts: std.atomic.Value(u32) = .init(0),
+    /// The size the last metadata gave.
+    width: std.atomic.Value(u32) = .init(0),
+    height: std.atomic.Value(u32) = .init(0),
 };
 
 pub const Server = struct {
@@ -70,7 +73,16 @@ pub const Server = struct {
                 s.counts.last_video_ts.store(m.timestamp, .monotonic);
             },
             8 => _ = s.counts.audio.fetchAdd(1, .monotonic),
-            18 => _ = s.counts.metadata.fetchAdd(1, .monotonic),
+            18 => {
+                _ = s.counts.metadata.fetchAdd(1, .monotonic);
+                var arena: std.heap.ArenaAllocator = .init(gpa);
+                defer arena.deinit();
+                const values = try amf.decodeAll(arena.allocator(), m.payload);
+                for (values) |v| if (v.get("width")) |w| {
+                    s.counts.width.store(@intFromFloat(w.asF64() orelse 0), .release);
+                    s.counts.height.store(@intFromFloat((v.get("height") orelse w).asF64() orelse 0), .release);
+                };
+            },
             20 => {
                 var arena: std.heap.ArenaAllocator = .init(gpa);
                 defer arena.deinit();

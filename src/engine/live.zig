@@ -9,51 +9,69 @@ const Plan = @import("plan.zig").Plan;
 const Session = @import("session.zig").Session;
 const DestState = @import("session.zig").DestState;
 
+/// One canvas's pipeline and the plan it was last given.
+const Run = struct {
+    pipeline: ?*Pipeline = null,
+    plan_hash: u64 = 0,
+};
+
 pub const Live = struct {
     gpa: std.mem.Allocator,
     io: Io,
-    pipeline: ?*Pipeline = null,
-    /// The plan last given, by its hash.
-    plan_hash: u64 = 0,
+    /// Indexed by `t.Canvas`: the main canvas, then the vertical one, each
+    /// with its own encoder.
+    runs: [2]Run = .{ .{}, .{} },
     streaming: bool = false,
     recording: bool = false,
 
     pub fn deinit(l: *Live) void {
-        if (l.pipeline) |p| p.destroy();
-        l.pipeline = null;
+        for (&l.runs) |*r| stop(r);
     }
 
-    fn ensure(l: *Live, cfg: t.Config, scene: ?*const t.Scene) !*Pipeline {
-        if (l.pipeline) |p| return p;
-        const plan = try Plan.build(l.gpa, cfg, scene, .main);
+    fn stop(r: *Run) void {
+        if (r.pipeline) |p| p.destroy();
+        r.* = .{};
+    }
+
+    pub fn pipeline(l: *Live, canvas: t.Canvas) ?*Pipeline {
+        return l.runs[@intFromEnum(canvas)].pipeline;
+    }
+
+    fn ensure(l: *Live, cfg: t.Config, scene: ?*const t.Scene, canvas: t.Canvas) !*Pipeline {
+        const r = &l.runs[@intFromEnum(canvas)];
+        if (r.pipeline) |p| return p;
+        const plan = try Plan.build(l.gpa, cfg, scene, canvas);
         defer plan.deinit(l.gpa);
-        const p = try Pipeline.start(l.gpa, l.io, cfg, plan, .{ .ffmpeg = backend.ffmpeg_path, .fake = backend.fake_capture });
-        l.pipeline = p;
-        l.plan_hash = hashPlan(plan);
+        const p = try Pipeline.start(l.gpa, l.io, Plan.settings(cfg, canvas), plan, .{ .ffmpeg = backend.ffmpeg_path, .fake = backend.fake_capture });
+        r.* = .{ .pipeline = p, .plan_hash = hashPlan(plan) };
         return p;
     }
 
+    /// Stops the pipelines nothing uses: the main one serves recording too.
     fn release(l: *Live) void {
-        if (l.streaming or l.recording) return;
-        l.deinit();
+        if (!l.streaming) stop(&l.runs[1]);
+        if (!l.streaming and !l.recording) stop(&l.runs[0]);
     }
 
-    /// Sends to every destination `Session.eligible` takes. Vertical
-    /// destinations wait for the vertical canvas's port.
+    /// Sends to every destination `Session.eligible` takes, each from its
+    /// canvas. A canvas no destination uses is not encoded.
     pub fn startStreaming(l: *Live, cfg: t.Config, scene: ?*const t.Scene) !void {
-        const p = try l.ensure(cfg, scene);
         l.streaming = true;
         errdefer l.stopStreaming();
-        for (cfg.destinations) |d| if (Session.eligible(cfg, d) and d.canvas == .main) try p.addDestination(d);
+        for (cfg.destinations) |d| if (Session.eligible(cfg, d)) {
+            const p = try l.ensure(cfg, scene, d.canvas);
+            try p.addDestination(d);
+        };
     }
 
     pub fn stopStreaming(l: *Live) void {
-        if (l.pipeline) |p| p.removeDestinations();
+        for (&l.runs) |*r| if (r.pipeline) |p| p.removeDestinations();
         l.streaming = false;
         l.release();
     }
 
-    /// Records into the settings' folder, or the user's videos folder.
+    /// Records the main canvas into the settings' folder, or the user's
+    /// videos folder.
     pub fn startRecording(l: *Live, cfg: t.Config, scene: ?*const t.Scene, wall_s: i64) !void {
         const dir_path = if (cfg.output.record_dir.len > 0) cfg.output.record_dir else backend.videos_dir;
         if (dir_path.len == 0) return error.NoRecordFolder;
@@ -62,32 +80,34 @@ pub const Live = struct {
         defer dir.close(l.io);
         var name_buf: [64]u8 = undefined;
         const name = try recordName(&name_buf, wall_s);
-        const p = try l.ensure(cfg, scene);
+        const p = try l.ensure(cfg, scene, .main);
         l.recording = true;
         errdefer l.stopRecording();
         try p.startRecording(dir, name);
     }
 
     pub fn stopRecording(l: *Live) void {
-        if (l.pipeline) |p| p.stopRecording();
+        if (l.runs[0].pipeline) |p| p.stopRecording();
         l.recording = false;
         l.release();
     }
 
-    /// Composites what the scene shows now, when it changed.
+    /// Composites what the scene shows now on each canvas, where it changed.
     pub fn update(l: *Live, cfg: t.Config, scene: ?*const t.Scene) void {
-        const p = l.pipeline orelse return;
-        const plan = Plan.build(l.gpa, cfg, scene, .main) catch return;
-        defer plan.deinit(l.gpa);
-        const h = hashPlan(plan);
-        if (h == l.plan_hash) return;
-        p.setPlan(plan) catch return;
-        l.plan_hash = h;
+        for (&l.runs, 0..) |*r, i| {
+            const p = r.pipeline orelse continue;
+            const plan = Plan.build(l.gpa, cfg, scene, @enumFromInt(i)) catch continue;
+            defer plan.deinit(l.gpa);
+            const h = hashPlan(plan);
+            if (h == r.plan_hash) continue;
+            p.setPlan(plan) catch continue;
+            r.plan_hash = h;
+        }
     }
 
     pub fn status(l: *Live, id: u64) ?DestState {
-        const p = l.pipeline orelse return null;
-        return p.status(id);
+        for (l.runs) |r| if (r.pipeline) |p| if (p.status(id)) |s| return s;
+        return null;
     }
 };
 
@@ -135,4 +155,52 @@ fn hashPlan(p: Plan) u64 {
 test "recordings are named by the time" {
     var buf: [64]u8 = undefined;
     try std.testing.expectEqualStrings("myobs-2026-12-21_14-05-09.flv", try recordName(&buf, 1797861909));
+}
+
+test "each canvas streams to its own destinations" {
+    const gpa = std.testing.allocator;
+    const io = std.testing.io;
+    const ffmpeg = @import("ffmpeg.zig");
+    const rtmp_server = @import("rtmp_server.zig");
+    if (!ffmpeg.available(gpa, io, backend.ffmpeg_path)) return error.SkipZigTest;
+    backend.fake_capture = true;
+    defer backend.fake_capture = false;
+
+    var servers: [2]rtmp_server.Server = .{ try .listen(io), try .listen(io) };
+    defer for (&servers) |*s| s.deinit(io);
+    var threads: [2]std.Thread = undefined;
+    for (&servers, &threads) |*s, *th| th.* = try std.Thread.spawn(.{}, serveTest, .{ s, gpa, io });
+
+    var sources = [_]t.Source{.{ .id = 1, .kind = .{ .display = .{} }, .w = 320, .h = 180 }};
+    var scenes = [_]t.Scene{.{ .id = 1, .sources = &sources }};
+    var urls: [2][64]u8 = undefined;
+    var dests = [_]t.Destination{
+        .{ .id = 1, .server = try std.fmt.bufPrint(&urls[0], "rtmp://127.0.0.1:{d}/live", .{servers[0].port()}), .key = "a" },
+        .{ .id = 2, .server = try std.fmt.bufPrint(&urls[1], "rtmp://127.0.0.1:{d}/live", .{servers[1].port()}), .key = "b", .canvas = .vertical },
+    };
+    var cfg: t.Config = .{ .scenes = &scenes, .destinations = &dests };
+    cfg.video = .{ .width = 320, .height = 180, .fps = 15 };
+    cfg.vertical = .{ .enabled = true, .width = 180, .height = 320, .bitrate_kbps = 400 };
+    cfg.output.encoder = .h264_software;
+    cfg.output.video_bitrate_kbps = 500;
+
+    var l: Live = .{ .gpa = gpa, .io = io };
+    try l.startStreaming(cfg, &scenes[0]);
+    var waited: u32 = 0;
+    while (waited < 100 and (servers[0].counts.video.load(.monotonic) < 10 or servers[1].counts.video.load(.monotonic) < 10)) : (waited += 1) {
+        try Io.sleep(io, .fromMilliseconds(100), .awake);
+    }
+    try std.testing.expect(l.pipeline(.vertical) != null);
+    l.stopStreaming();
+    try std.testing.expect(l.pipeline(.main) == null and l.pipeline(.vertical) == null);
+    for (threads) |th| th.join();
+
+    try std.testing.expectEqual(@as(u32, 320), servers[0].counts.width.load(.acquire));
+    try std.testing.expectEqual(@as(u32, 180), servers[1].counts.width.load(.acquire));
+    try std.testing.expectEqual(@as(u32, 320), servers[1].counts.height.load(.acquire));
+    for (servers) |s| try std.testing.expect(s.counts.video.load(.monotonic) >= 10);
+}
+
+fn serveTest(s: *@import("rtmp_server.zig").Server, gpa: std.mem.Allocator, io: Io) void {
+    s.serveOne(gpa, io) catch {};
 }

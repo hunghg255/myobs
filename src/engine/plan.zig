@@ -27,8 +27,9 @@ pub const Plan = struct {
         var list: std.ArrayList(Source) = .empty;
         errdefer list.deinit(gpa);
         if (scene) |sc| for (sc.sources) |s| {
-            const r, const visible = geo.sourceRect(s, canvas, cfg);
-            if (!visible or r.w < 1 or r.h < 1 or s.opacity <= 0) continue;
+            const l = geo.sourceLayout(s, canvas, cfg);
+            const r: geo.Rect = .{ .x = l.x, .y = l.y, .w = l.w, .h = l.h };
+            if (!(l.visible and s.visible) or r.w < 1 or r.h < 1 or s.opacity <= 0) continue;
             // Even sizes: ffmpeg's scalers and encoders want them.
             const w: u32 = @intFromFloat(@max(2, @round(r.w / 2) * 2));
             const h: u32 = @intFromFloat(@max(2, @round(r.h / 2) * 2));
@@ -41,10 +42,18 @@ pub const Plan = struct {
                 .w = w,
                 .h = h,
                 .opacity = s.opacity,
-                .crop = s.crop,
+                .crop = l.crop,
             });
         };
         return .{ .width = size[0], .height = size[1], .fps = @max(cfg.video.fps, 1), .sources = try list.toOwnedSlice(gpa) };
+    }
+
+    /// The settings a canvas encodes with: the vertical one has its own
+    /// bitrate.
+    pub fn settings(cfg: t.Config, canvas: t.Canvas) t.Config {
+        var c = cfg;
+        if (canvas == .vertical) c.output.video_bitrate_kbps = cfg.vertical.bitrate_kbps;
+        return c;
     }
 
     pub fn deinit(p: Plan, gpa: std.mem.Allocator) void {
@@ -66,4 +75,24 @@ test "a plan keeps visible sources in pixels" {
     try std.testing.expectEqual(@as(i32, 21), p.sources[1].y);
     try std.testing.expectEqual(@as(u32, 102), p.sources[1].w);
     try std.testing.expectEqual(@as(u32, 1920), p.width);
+}
+
+test "the vertical canvas fits the main layout or uses its own" {
+    const gpa = std.testing.allocator;
+    var sources = [_]t.Source{
+        .{ .id = 1, .w = 1920, .h = 1080 },
+        .{ .id = 2, .w = 100, .h = 100, .vertical = .{ .x = 0, .y = 0, .w = 1080, .h = 1920, .crop = .{ .left = 0.25 } } },
+    };
+    const scene: t.Scene = .{ .sources = &sources };
+    var cfg: t.Config = .{};
+    cfg.vertical.enabled = true;
+    const p = try Plan.build(gpa, cfg, &scene, .vertical);
+    defer p.deinit(gpa);
+    try std.testing.expectEqual(@as(u32, 1080), p.width);
+    try std.testing.expectEqual(@as(u32, 1920), p.height);
+    // 1920×1080 fitted into 1080 wide: 1080×608, centred.
+    try std.testing.expectEqual(@as(u32, 1080), p.sources[0].w);
+    try std.testing.expectEqual(@as(i32, 656), p.sources[0].y);
+    try std.testing.expectEqual(@as(f32, 0.25), p.sources[1].crop.left);
+    try std.testing.expectEqual(@as(u32, 1920), p.sources[1].h);
 }

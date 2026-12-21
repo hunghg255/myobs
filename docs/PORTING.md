@@ -38,7 +38,7 @@ Done means ported and tested; todo means not started.
 | `ui/live_panel.rs`: destinations | `ui/live_panel.zig` | done |
 | `ui/settings.rs` | `ui/settings.zig` | general, video, output done |
 | `ui/dialogs.rs`, `ui/about.rs` | `ui/dialogs.zig` | add source, rename, About done |
-| `engine/core.rs`: compositing thread | `engine/pipeline.zig`, `plan.zig`, `live.zig` | Linux, Windows: done, main canvas; vertical canvas, transitions, adaptive bitrate: todo |
+| `engine/core.rs`: compositing thread | `engine/pipeline.zig`, `plan.zig`, `live.zig` | Linux, Windows: done, both canvases (each with its own encoder); transitions, adaptive bitrate: todo |
 | `engine/compositor.rs` (Metal → NV12) | `engine/compositor.zig` (CPU, RGBA) | done on the CPU; a GPU path: todo |
 | `engine/devices.rs`, `capture.rs` | `engine/capture.zig`, `ffmpeg.zig` | Linux: x11grab, v4l2; Windows: gdigrab, dshow; macOS: todo |
 | `engine/video_encoder.rs` (VideoToolbox) | `engine/ffmpeg.zig` | libx264, h264_vaapi (Linux), h264_mf (Windows); HEVC: todo |
@@ -76,7 +76,9 @@ Limits:
   true -f dshow -i dummy`); system audio is todo.
 - Countdown, chat and web page sources are drawn in the preview but not in
   the stream yet.
-- Destinations on the vertical canvas wait for its compositor.
+- The vertical canvas runs a second encoder and its own captures: about
+  twice the CPU while both are live. On Windows, two encoders may not
+  both open the same DirectShow microphone.
 
 ## What is next, in order
 

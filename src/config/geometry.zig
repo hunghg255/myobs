@@ -73,12 +73,18 @@ pub fn defaultRect(kind: t.SourceKind, cw: f32, ch: f32) Rect {
 
 /// The box a source has on `canvas`.
 pub fn sourceRect(s: t.Source, canvas: t.Canvas, cfg: t.Config) struct { Rect, bool } {
+    const l = sourceLayout(s, canvas, cfg);
+    return .{ .{ .x = l.x, .y = l.y, .w = l.w, .h = l.h }, l.visible and s.visible };
+}
+
+/// A source's box and crop on `canvas`: the vertical canvas's own, or the
+/// main one fitted into it.
+pub fn sourceLayout(s: t.Source, canvas: t.Canvas, cfg: t.Config) t.Layout {
     const main: t.Layout = .{ .x = s.x, .y = s.y, .w = s.w, .h = s.h, .crop = s.crop, .visible = s.visible };
-    const l = switch (canvas) {
+    return switch (canvas) {
         .main => main,
         .vertical => s.vertical orelse mapped(main, .{ cfg.video.width, cfg.video.height }, .{ cfg.vertical.width, cfg.vertical.height }),
     };
-    return .{ .{ .x = l.x, .y = l.y, .w = l.w, .h = l.h }, l.visible and s.visible };
 }
 
 pub fn canvasSize(cfg: t.Config, canvas: t.Canvas) [2]u32 {
