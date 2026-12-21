@@ -75,4 +75,5 @@ test {
     _ = @import("ui/tests.zig");
     _ = @import("ui/icons.zig");
     _ = @import("ui/theme.zig");
+    _ = @import("ui/canvas_drag.zig");
 }

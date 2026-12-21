@@ -7,6 +7,7 @@ const std = @import("std");
 const myzig = @import("myzig");
 const ui = myzig.ui;
 const ic = @import("icons.zig");
+const canvas_drag = @import("canvas_drag.zig");
 const t = @import("../config/types.zig");
 const geo = @import("../config/geometry.zig");
 const App = @import("../app.zig").App;
@@ -55,7 +56,7 @@ fn canvasBox(a: *App, c: *ui.Context, canvas: t.Canvas, size: [2]u32, scale: f32
     for (scene.sources) |*s| sourceBox(a, c, canvas, s, scale);
     // A press on the empty canvas clears the selection.
     if (bg.clicked and a.drag == null) a.selected_source = 0;
-    drag(a, c, canvas);
+    canvas_drag.update(a, c, canvas, size);
 }
 
 fn sourceBox(a: *App, c: *ui.Context, canvas: t.Canvas, s: *t.Source, scale: f32) void {
@@ -88,9 +89,10 @@ fn sourceBox(a: *App, c: *ui.Context, canvas: t.Canvas, s: *t.Source, scale: f32
     const it = c.interact(box, .{});
     if (it.pressed and c.input.pressed and !s.locked) {
         a.selected_source = s.id;
-        a.drag = .{ .source = s.id, .canvas = canvas, .mouse = c.input.mouse, .x = r.x, .y = r.y, .scale = scale };
+        a.drag = .{ .source = s.id, .canvas = canvas, .mouse = c.input.mouse, .x = r.x, .y = r.y, .w = r.w, .h = r.h, .scale = scale };
     } else if (it.clicked) a.selected_source = s.id;
     content(c, s.*, scale);
+    if (selected and !s.locked) canvas_drag.handle(a, c, canvas, s.id, r, scale);
 }
 
 fn content(c: *ui.Context, s: t.Source, scale: f32) void {
@@ -143,35 +145,4 @@ pub fn kindIcon(kind: t.SourceKind) []const u8 {
         .chat_feed => ic.n("messages-square"),
         .browser => ic.n("globe"),
     };
-}
-
-/// Moves the dragged source with the pointer, in canvas pixels.
-fn drag(a: *App, c: *ui.Context, canvas: t.Canvas) void {
-    const d = a.drag orelse return;
-    if (d.canvas != canvas) return;
-    if (!c.input.down) {
-        a.drag = null;
-        a.commit();
-        return;
-    }
-    const scene = a.scene() orelse return;
-    const s = a.profile.source(scene.id, d.source) orelse return;
-    const nx = @round(d.x + (c.input.mouse.x - d.mouse.x) / d.scale);
-    const ny = @round(d.y + (c.input.mouse.y - d.mouse.y) / d.scale);
-    switch (d.canvas) {
-        .main => {
-            if (s.x == nx and s.y == ny) return;
-            s.x = nx;
-            s.y = ny;
-        },
-        .vertical => {
-            const r, _ = geo.sourceRect(s.*, .vertical, a.cfg().*);
-            var l = s.vertical orelse t.Layout{ .w = r.w, .h = r.h, .crop = s.crop };
-            if (l.x == nx and l.y == ny and s.vertical != null) return;
-            l.x = nx;
-            l.y = ny;
-            s.vertical = l;
-        },
-    }
-    c.changed = true;
 }

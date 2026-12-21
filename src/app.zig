@@ -15,9 +15,14 @@ pub const Drag = struct {
     source: u64,
     canvas: t.Canvas,
     mouse: ui.Point,
+    /// The box when the drag began, in canvas pixels.
     x: f32,
     y: f32,
+    w: f32 = 0,
+    h: f32 = 0,
     scale: f32,
+    /// By the corner handle: the size changes, the ratio kept.
+    resize: bool = false,
 };
 
 pub const App = struct {
