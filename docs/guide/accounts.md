@@ -66,6 +66,22 @@ Open the **Chat** tab of the side panel.
 - YouTube: myobs waits for a live broadcast, then reads its chat.
 - A message you send goes to every connected chat that accepts it.
 - Super Chats show their amount.
+- Twitch emotes and YouTube's own emojis are drawn in the text. A picture
+  not loaded yet shows its name.
+- Badges come before the name. Signed in to Twitch, they are the
+  channel's pictures. Otherwise each kind has a glyph:
+
+| Glyph | Badge |
+|---|---|
+| red camera | broadcaster or channel owner |
+| green sword | moderator |
+| pink gem | VIP |
+| violet star | subscriber |
+| green star | YouTube member |
+| check | verified or partner |
+
+Pictures are PNG, fetched once and kept for the session (at most 512).
+Animated emotes are shown still.
 
 | Dot | Meaning |
 |---|---|

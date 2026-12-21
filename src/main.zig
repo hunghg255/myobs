@@ -80,6 +80,9 @@ test {
     _ = @import("accounts/accounts_test.zig");
     _ = @import("chat/model.zig");
     _ = @import("chat/irc.zig");
+    _ = @import("chat/emotes.zig");
+    _ = @import("chat/pictures.zig");
+    _ = @import("chat/badges.zig");
     _ = @import("chat/youtube_chat.zig");
     _ = @import("accounts/accounts.zig");
     _ = @import("accounts/jobs.zig");
@@ -89,4 +92,6 @@ test {
     _ = @import("ui/icons.zig");
     _ = @import("ui/theme.zig");
     _ = @import("ui/canvas_drag.zig");
+    _ = @import("ui/chat_message.zig");
+    _ = @import("ui/chat_tests.zig");
 }

@@ -6,6 +6,7 @@ const std = @import("std");
 const Io = std.Io;
 const tls = std.crypto.tls;
 const model = @import("model.zig");
+const emotes = @import("emotes.zig");
 
 // ---------- Parsing ----------
 
@@ -78,14 +79,24 @@ pub fn unescape(buf: []u8, v: []const u8) []const u8 {
     return buf[0..o];
 }
 
-/// A PRIVMSG as a chat message; `/me` actions lose their markers.
-pub fn message(l: Line, name_buf: []u8) ?model.Message {
+/// A PRIVMSG as a chat message, its emotes and badges in `arena`; `/me`
+/// actions lose their markers.
+pub fn message(l: Line, name_buf: []u8, arena: std.mem.Allocator) ?model.Message {
     if (!std.mem.eql(u8, l.command, "PRIVMSG")) return null;
     var text = l.trailing;
     if (std.mem.startsWith(u8, text, "\x01ACTION ") and std.mem.endsWith(u8, text, "\x01")) text = text[8 .. text.len - 1];
     const shown = l.tag("display-name") orelse "";
     const author = if (shown.len > 0) unescape(name_buf, shown) else l.nick;
-    return .{ .source = .twitch, .author = author, .text = text, .color = model.parseColor(l.tag("color") orelse "") };
+    // An action's emotes count from its text, without the markers.
+    const em = emotes.twitchEmotes(arena, text, l.tag("emotes") orelse "") catch &.{};
+    return .{
+        .source = .twitch,
+        .author = author,
+        .text = text,
+        .color = model.parseColor(l.tag("color") orelse ""),
+        .emotes = em,
+        .badges = emotes.twitchBadges(arena, l.tag("badges") orelse "") catch &.{},
+    };
 }
 
 // ---------- The connection ----------
@@ -247,7 +258,10 @@ pub const Irc = struct {
             try i.flush(c);
         }
         var name_buf: [128]u8 = undefined;
+        var line_arena: std.heap.ArenaAllocator = .init(i.gpa);
+        defer line_arena.deinit();
         while (!i.stopping.load(.acquire)) {
+            _ = line_arena.reset(.retain_capacity);
             const raw = c.reader().takeDelimiterInclusive('\n') catch |e| switch (e) {
                 error.StreamTooLong => {
                     _ = c.reader().discardDelimiterInclusive('\n') catch return;
@@ -271,7 +285,7 @@ pub const Irc = struct {
                 return error.LoginFailed;
             } else if (std.mem.eql(u8, l.command, "RECONNECT")) {
                 return;
-            } else if (message(l, &name_buf)) |m| {
+            } else if (message(l, &name_buf, line_arena.allocator())) |m| {
                 i.chat.push(m);
             }
         }
@@ -294,16 +308,21 @@ test "parses tagged lines" {
     try std.testing.expectEqualStrings("", l.tag("badge-info").?);
     try std.testing.expect(l.tag("missing") == null);
     var buf: [64]u8 = undefined;
-    const m = message(l, &buf).?;
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const m = message(l, &buf, a).?;
     try std.testing.expectEqualStrings("Ada L", m.author);
     try std.testing.expectEqual(@as(?u32, 0x1E90FF), m.color);
     const p = parse("PING :tmi.twitch.tv");
     try std.testing.expectEqualStrings("PING", p.command);
     try std.testing.expectEqualStrings("tmi.twitch.tv", p.trailing);
-    const act = message(parse(":bob!b@b PRIVMSG #c :\x01ACTION waves\x01"), &buf).?;
-    try std.testing.expectEqualStrings("waves", act.text);
+    const act = message(parse("@emotes=25:6-10;badges=vip/1 :bob!b@b PRIVMSG #c :\x01ACTION waves Kappa\x01"), &buf, a).?;
+    try std.testing.expectEqualStrings("waves Kappa", act.text);
+    try std.testing.expectEqualStrings("Kappa", act.text[act.emotes[0].start..act.emotes[0].end]);
+    try std.testing.expectEqual(model.BadgeKind.vip, act.badges[0].kind);
     try std.testing.expectEqualStrings("bob", act.author);
-    try std.testing.expect(message(parse(":tmi.twitch.tv 001 justinfan1 :Welcome"), &buf) == null);
+    try std.testing.expect(message(parse(":tmi.twitch.tv 001 justinfan1 :Welcome"), &buf, a) == null);
 }
 
 test "reads and sends through a fake server" {

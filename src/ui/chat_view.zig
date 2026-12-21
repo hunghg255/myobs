@@ -25,11 +25,11 @@ pub fn view(a: *App, c: *ui.Context) void {
         ui.text(c, if (a.hub.connected()) L.text(.chatEmpty) else L.text(.chatNothing), .{ .size = 12, .color = th.muted, .wrap = true });
         ui.end(c);
     }
-    for (msgs) |m| message(c, m);
+    for (msgs) |m| @import("chat_message.zig").view(&a.hub, c, m);
     c.end();
     composer(a, c);
-    // The readers' threads add messages: look again soon while connected.
-    if (a.hub.connected()) c.frameIn(0.25);
+    // The readers' threads add messages and pictures: look again soon.
+    if (a.hub.connected() or a.hub.pictures.pending()) c.frameIn(0.25);
 }
 
 fn header(a: *App, c: *ui.Context) void {
@@ -49,7 +49,7 @@ fn header(a: *App, c: *ui.Context) void {
 
 /// Connects what the accounts and settings allow; says so when nothing.
 pub fn connect(a: *App) void {
-    if (a.hub.connect(&a.accounts, a.cfg().accounts, a.youtubeCredentials()) == 0 and !a.hub.connected())
+    if (a.hub.connect(&a.accounts, a.cfg().accounts, a.youtubeCredentials(), a.twitchClientId()) == 0 and !a.hub.connected())
         a.toastError(L.text(.chatNothing));
 }
 
@@ -66,39 +66,6 @@ fn dot(c: *ui.Context, name: []const u8, s: model.Status) void {
     ui.end(c);
     ui.text(c, name, .{ .size = 11, .color = th.muted });
     ui.end(c);
-}
-
-fn message(c: *ui.Context, m: model.Message) void {
-    const th = c.theme;
-    if (m.author.len == 0) {
-        ui.text(c, m.text, .{ .size = 11, .color = th.muted, .wrap = true });
-        return;
-    }
-    const paid = m.amount.len > 0;
-    ui.column(c, .{ .width = .fill, .gap = 2, .padding = if (paid) .all(8) else .xy(0, 1), .radius = 8, .background = if (paid) th.warning.alpha(0.16) else null });
-    defer ui.end(c);
-    ui.row(c, .{ .gap = 6, .align_items = .center });
-    const brand: ui.Color = switch (m.source) {
-        .twitch => .hex(0x9146FF),
-        .youtube => .hex(0xFF0033),
-        .system => th.muted,
-    };
-    ui.icon(c, if (m.source == .youtube) ic.n("youtube") else ic.n("twitch"), .{ .size = 12, .color = brand });
-    const name_color: ui.Color = if (m.own) th.accent else if (m.color) |rgb| readable(th, rgb) else th.text;
-    ui.text(c, m.author, .{ .size = 12, .weight = .semibold, .color = name_color });
-    if (paid) ui.badge(c, m.amount, th.warning);
-    ui.end(c);
-    if (m.text.len > 0) ui.text(c, m.text, .{ .size = 12, .wrap = true });
-}
-
-/// A chatter's color, lifted toward the text color when it would be too
-/// dim on this theme's background.
-fn readable(th: ui.Theme, rgb: u32) ui.Color {
-    const col: ui.Color = .hex(@truncate(rgb));
-    const lum = 0.2126 * col.r + 0.7152 * col.g + 0.0722 * col.b;
-    if (th.dark and lum < 0.35) return col.mix(th.text, 0.45);
-    if (!th.dark and lum > 0.6) return col.mix(th.text, 0.5);
-    return col;
 }
 
 fn composer(a: *App, c: *ui.Context) void {

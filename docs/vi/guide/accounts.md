@@ -65,6 +65,22 @@ Mở tab **Chat** ở panel bên phải.
 - YouTube: myobs chờ một buổi live, rồi đọc chat của nó.
 - Tin bạn gửi tới mọi chat đã kết nối nhận được.
 - Super Chat hiện kèm số tiền.
+- Emote Twitch và emoji riêng của YouTube được vẽ ngay trong chữ. Ảnh chưa
+  tải xong thì hiện tên.
+- Badge đứng trước tên. Khi đã đăng nhập Twitch, badge là ảnh của kênh.
+  Nếu không, mỗi loại có một biểu tượng:
+
+| Biểu tượng | Badge |
+|---|---|
+| máy quay đỏ | chủ kênh |
+| kiếm xanh lá | mod |
+| đá quý hồng | VIP |
+| sao tím | người đăng ký (sub) |
+| sao xanh lá | hội viên YouTube |
+| dấu tích | đã xác minh hoặc partner |
+
+Ảnh là PNG, tải một lần và giữ trong phiên (tối đa 512 ảnh). Emote động
+hiện dạng tĩnh.
 
 | Chấm | Nghĩa |
 |---|---|

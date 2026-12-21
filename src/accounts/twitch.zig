@@ -46,6 +46,12 @@ pub const Channel = struct {
     game_name: []const u8 = "",
 };
 
+pub const BadgeImage = struct {
+    /// `set/version`, as in the chat's `badges` tag.
+    id: []const u8,
+    url: []const u8,
+};
+
 pub const Category = struct {
     id: []const u8,
     name: []const u8,
@@ -164,6 +170,33 @@ pub const Api = struct {
         const list = http.items(v, &.{"data"});
         for (list) |it| if (std.ascii.eqlIgnoreCase(http.str(it, &.{"name"}) orelse "", name)) return categoryOf(it);
         return if (list.len > 0) categoryOf(list[0]) else null;
+    }
+
+    /// A user by login (the channel whose chat is read).
+    pub fn userByLogin(api: Api, login: []const u8) !User {
+        const v = try api.helix(.GET, try api.query("/users?login=", login), .none);
+        return .{
+            .id = http.str(v, &.{ "data", "0", "id" }) orelse return error.NotFound,
+            .login = http.str(v, &.{ "data", "0", "login" }) orelse "",
+            .display_name = http.str(v, &.{ "data", "0", "display_name" }) orelse "",
+        };
+    }
+
+    /// The global badges and the channel's (which win), as `set/version`
+    /// with their picture at 2×, into `out`.
+    pub fn badges(api: Api, broadcaster_id: []const u8, out: *std.ArrayList(BadgeImage)) !void {
+        const paths = [_][]const u8{ "/chat/badges/global", try api.query("/chat/badges?broadcaster_id=", broadcaster_id) };
+        for (paths) |path| {
+            const v = try api.helix(.GET, path, .none);
+            for (http.items(v, &.{"data"})) |set| {
+                const set_id = http.str(set, &.{"set_id"}) orelse continue;
+                for (http.items(set, &.{"versions"})) |ver| {
+                    const id = http.str(ver, &.{"id"}) orelse continue;
+                    const img = http.str(ver, &.{"image_url_2x"}) orelse continue;
+                    try out.append(api.arena, .{ .id = try std.fmt.allocPrint(api.arena, "{s}/{s}", .{ set_id, id }), .url = img });
+                }
+            }
+        }
     }
 
     fn url(api: Api, base: []const u8, path: []const u8) ![]const u8 {

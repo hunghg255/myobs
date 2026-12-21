@@ -8,22 +8,30 @@ const Irc = @import("irc.zig").Irc;
 const Poller = @import("youtube_chat.zig").Poller;
 const Accounts = @import("../accounts/accounts.zig").Accounts;
 const youtube = @import("../accounts/youtube.zig");
+const Pictures = @import("pictures.zig").Pictures;
+const Badges = @import("badges.zig").Badges;
 
 pub const Hub = struct {
     gpa: std.mem.Allocator,
     io: Io,
     chat: model.Chat,
+    /// Emotes, emojis and badges, by URL.
+    pictures: Pictures,
+    /// Twitch's badge pictures for the channel read.
+    badges: Badges,
     irc: ?*Irc = null,
     yt: ?*Poller = null,
     sending: std.atomic.Value(u32) = .init(0),
 
     pub fn init(gpa: std.mem.Allocator, io: Io) Hub {
-        return .{ .gpa = gpa, .io = io, .chat = .init(gpa, io) };
+        return .{ .gpa = gpa, .io = io, .chat = .init(gpa, io), .pictures = .init(gpa, io), .badges = .init(gpa, io) };
     }
 
     pub fn deinit(h: *Hub) void {
         h.disconnect();
         while (h.sending.load(.acquire) > 0) Io.sleep(h.io, .fromMilliseconds(20), .awake) catch {};
+        h.badges.deinit();
+        h.pictures.deinit();
         h.chat.deinit();
     }
 
@@ -32,7 +40,7 @@ pub const Hub = struct {
     }
 
     /// Starts the chats that can start; returns how many did.
-    pub fn connect(h: *Hub, accs: *Accounts, cfg: t.AccountSettings, yt_cred: ?youtube.Credentials) usize {
+    pub fn connect(h: *Hub, accs: *Accounts, cfg: t.AccountSettings, yt_cred: ?youtube.Credentials, twitch_client_id: ?[]const u8) usize {
         var arena: std.heap.ArenaAllocator = .init(h.gpa);
         defer arena.deinit();
         const a = arena.allocator();
@@ -45,6 +53,9 @@ pub const Hub = struct {
             const token = if (signed) (accs.twitch.tokens.snapshot(a) catch break :twitch).access else "";
             h.irc = Irc.start(h.gpa, h.io, &h.chat, .{ .channel = channel, .nick = if (signed) login else "", .token = token }) catch break :twitch;
             started += 1;
+            // Badge pictures need Helix: signed in, with the app's id.
+            if (signed) if (twitch_client_id) |cid|
+                h.badges.load(.{ .ep = accs.twitch_ep, .client_id = cid, .tokens = &accs.twitch.tokens, .channel = channel });
         }
         if (h.yt == null and accs.signedIn(.youtube)) yt: {
             const cred = yt_cred orelse youtube.Credentials{ .id = "" };

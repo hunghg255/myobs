@@ -86,7 +86,7 @@ fn toggleStreaming(a: *App) void {
         return failed(a, L.text(.streamFailed), e);
     };
     if (a.cfg().accounts.chat_on_live and !a.hub.connected())
-        _ = a.hub.connect(&a.accounts, a.cfg().accounts, a.youtubeCredentials());
+        _ = a.hub.connect(&a.accounts, a.cfg().accounts, a.youtubeCredentials(), a.twitchClientId());
 }
 
 fn toggleRecording(a: *App) void {

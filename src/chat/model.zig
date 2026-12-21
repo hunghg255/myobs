@@ -8,6 +8,22 @@ pub const Source = enum { twitch, youtube, system };
 
 pub const Status = enum(u8) { off, connecting, connected, failed };
 
+/// An emote or emoji drawn in place of bytes [start, end) of the text.
+pub const Emote = struct {
+    start: u32,
+    end: u32,
+    url: []const u8,
+};
+
+pub const BadgeKind = enum { broadcaster, moderator, vip, subscriber, verified, partner, staff, member, other };
+
+/// A badge before the author's name: its kind, for the fallback glyph,
+/// and Twitch's `set/version`, to find its picture.
+pub const Badge = struct {
+    kind: BadgeKind,
+    id: []const u8 = "",
+};
+
 pub const Message = struct {
     source: Source,
     author: []const u8,
@@ -18,6 +34,9 @@ pub const Message = struct {
     amount: []const u8 = "",
     /// Sent from myobs.
     own: bool = false,
+    /// Sorted, not overlapping.
+    emotes: []const Emote = &.{},
+    badges: []const Badge = &.{},
 };
 
 pub const capacity = 300;
@@ -26,7 +45,7 @@ pub const Chat = struct {
     gpa: std.mem.Allocator,
     io: Io,
     mutex: Io.Mutex = .init,
-    ring: [capacity]Message = undefined,
+    ring: [capacity]Owned = undefined,
     /// Index of the oldest message and how many there are.
     head: usize = 0,
     len: usize = 0,
@@ -45,7 +64,7 @@ pub const Chat = struct {
     pub fn clear(c: *Chat) void {
         c.mutex.lockUncancelable(c.io);
         defer c.mutex.unlock(c.io);
-        for (0..c.len) |i| free(c.gpa, c.ring[(c.head + i) % capacity]);
+        for (0..c.len) |i| c.gpa.free(c.ring[(c.head + i) % capacity].block);
         c.head = 0;
         c.len = 0;
         _ = c.version.fetchAdd(1, .release);
@@ -57,7 +76,7 @@ pub const Chat = struct {
         c.mutex.lockUncancelable(c.io);
         defer c.mutex.unlock(c.io);
         if (c.len == capacity) {
-            free(c.gpa, c.ring[c.head]);
+            c.gpa.free(c.ring[c.head].block);
             c.ring[c.head] = owned;
             c.head = (c.head + 1) % capacity;
         } else {
@@ -89,25 +108,43 @@ pub const Chat = struct {
         defer c.mutex.unlock(c.io);
         const n = @min(max, c.len);
         const out = try arena.alloc(Message, n);
-        for (out, 0..) |*m, i| m.* = try dupe(arena, c.ring[(c.head + c.len - n + i) % capacity]);
+        for (out, 0..) |*m, i| m.* = (try dupe(arena, c.ring[(c.head + c.len - n + i) % capacity].msg)).msg;
         return out;
     }
 };
 
-fn dupe(a: std.mem.Allocator, m: Message) !Message {
+const Owned = struct {
+    msg: Message,
+    block: []align(@alignOf(Emote)) u8,
+};
+
+/// Copies `m` into one allocation: its emotes and badges, then its bytes.
+fn dupe(a: std.mem.Allocator, m: Message) !Owned {
+    const e_bytes = m.emotes.len * @sizeOf(Emote);
+    const b_at = std.mem.alignForward(usize, e_bytes, @alignOf(Badge));
+    var at = b_at + m.badges.len * @sizeOf(Badge);
+    var len = at + m.author.len + m.text.len + m.amount.len;
+    for (m.emotes) |e| len += e.url.len;
+    for (m.badges) |b| len += b.id.len;
+    const buf = try a.alignedAlloc(u8, .fromByteUnits(@alignOf(Emote)), len);
+    const emotes: []Emote = @alignCast(std.mem.bytesAsSlice(Emote, buf[0..e_bytes]));
+    const badges: []Badge = @alignCast(std.mem.bytesAsSlice(Badge, buf[b_at..at]));
     var o = m;
-    o.author = try a.dupe(u8, m.author);
-    errdefer a.free(o.author);
-    o.text = try a.dupe(u8, m.text);
-    errdefer a.free(o.text);
-    o.amount = try a.dupe(u8, m.amount);
-    return o;
+    o.author = put(buf, &at, m.author);
+    o.text = put(buf, &at, m.text);
+    o.amount = put(buf, &at, m.amount);
+    for (m.emotes, emotes) |e, *d| d.* = .{ .start = e.start, .end = e.end, .url = put(buf, &at, e.url) };
+    for (m.badges, badges) |b, *d| d.* = .{ .kind = b.kind, .id = put(buf, &at, b.id) };
+    o.emotes = emotes;
+    o.badges = badges;
+    return .{ .msg = o, .block = buf };
 }
 
-fn free(a: std.mem.Allocator, m: Message) void {
-    a.free(m.author);
-    a.free(m.text);
-    a.free(m.amount);
+fn put(b: []u8, pos: *usize, s: []const u8) []const u8 {
+    const out = b[pos.*..][0..s.len];
+    @memcpy(out, s);
+    pos.* += s.len;
+    return out;
 }
 
 /// "#1E90FF" → 0x1E90FF.
@@ -120,13 +157,15 @@ test "keeps the newest messages" {
     var c: Chat = .init(std.testing.allocator, std.testing.io);
     defer c.deinit();
     var buf: [16]u8 = undefined;
-    for (0..capacity + 5) |i| c.push(.{ .source = .twitch, .author = "a", .text = try std.fmt.bufPrint(&buf, "m{d}", .{i}) });
+    for (0..capacity + 5) |i| c.push(.{ .source = .twitch, .author = "a", .text = try std.fmt.bufPrint(&buf, "m{d}", .{i}), .emotes = &.{.{ .start = 0, .end = 1, .url = "u" }}, .badges = &.{.{ .kind = .vip, .id = "vip/1" }} });
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const last = try c.latest(arena.allocator(), 3);
     try std.testing.expectEqual(@as(usize, 3), last.len);
     try std.testing.expectEqualStrings("m302", last[0].text);
     try std.testing.expectEqualStrings("m304", last[2].text);
+    try std.testing.expectEqualStrings("u", last[2].emotes[0].url);
+    try std.testing.expectEqualStrings("vip/1", last[2].badges[0].id);
     try std.testing.expectEqual(@as(usize, capacity), (try c.latest(arena.allocator(), 1000)).len);
     c.setStatus(.youtube, .connected);
     try std.testing.expectEqual(Status.connected, c.statusOf(.youtube));

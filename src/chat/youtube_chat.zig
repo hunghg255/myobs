@@ -8,14 +8,22 @@ const http = @import("../net/http.zig");
 const oauth = @import("../accounts/oauth.zig");
 const youtube = @import("../accounts/youtube.zig");
 const model = @import("model.zig");
+const emotes = @import("emotes.zig");
 
-/// One chat item as a message, or null for what is not shown.
-pub fn parseItem(item: std.json.Value) ?model.Message {
+fn flag(item: std.json.Value, name: []const u8) bool {
+    const v = http.get(item, &.{ "authorDetails", name }) orelse return false;
+    return v == .bool and v.bool;
+}
+
+/// One chat item as a message (its emojis and badges in `arena`), or null
+/// for what is not shown.
+pub fn parseItem(arena: std.mem.Allocator, item: std.json.Value) ?model.Message {
     const author = http.str(item, &.{ "authorDetails", "displayName" }) orelse "";
     const display = http.str(item, &.{ "snippet", "displayMessage" }) orelse "";
     const kind = http.str(item, &.{ "snippet", "type" }) orelse return null;
-    const owner = if (http.get(item, &.{ "authorDetails", "isChatOwner" })) |v| v == .bool and v.bool else false;
+    const owner = flag(item, "isChatOwner");
     var m: model.Message = .{ .source = .youtube, .author = author, .text = display, .color = if (owner) 0xFFB000 else null };
+    m.badges = emotes.youtubeBadges(arena, owner, flag(item, "isChatModerator"), flag(item, "isChatSponsor"), flag(item, "isVerified")) catch &.{};
     if (eql(kind, "textMessageEvent")) {
         m.text = http.str(item, &.{ "snippet", "textMessageDetails", "messageText" }) orelse display;
     } else if (eql(kind, "superChatEvent")) {
@@ -29,6 +37,7 @@ pub fn parseItem(item: std.json.Value) ?model.Message {
     } else if (eql(kind, "chatEndedEvent")) {
         return .{ .source = .youtube, .author = "", .text = "The YouTube chat has ended" };
     } else return null;
+    m.emotes = emotes.youtubeEmojis(arena, m.text) catch &.{};
     return m;
 }
 
@@ -146,7 +155,7 @@ pub const Poller = struct {
                 },
             };
             const skip = if (token == null and page.items.len > p.backlog) page.items.len - p.backlog else 0;
-            for (page.items[skip..]) |it| if (parseItem(it)) |m| p.chat.push(m);
+            for (page.items[skip..]) |it| if (parseItem(arena.allocator(), it)) |m| p.chat.push(m);
             page_token.clearRetainingCapacity();
             if (page.next_page_token) |n| page_token.appendSlice(p.gpa, n) catch {};
             if (page.offline) {
@@ -178,19 +187,22 @@ test "parses chat items" {
         \\{"snippet":{"type":"textMessageEvent","displayMessage":"hi","textMessageDetails":{"messageText":"hi all"}},"authorDetails":{"displayName":"Ana","isChatOwner":false}},
         \\{"snippet":{"type":"superChatEvent","displayMessage":"$5.00 from Bo","superChatDetails":{"amountDisplayString":"$5.00","userComment":"great"}},"authorDetails":{"displayName":"Bo"}},
         \\{"snippet":{"type":"userBannedEvent"},"authorDetails":{"displayName":"x"}},
-        \\{"snippet":{"type":"textMessageEvent","textMessageDetails":{"messageText":"mine"}},"authorDetails":{"displayName":"Me","isChatOwner":true}}
+        \\{"snippet":{"type":"textMessageEvent","textMessageDetails":{"messageText":"mine :face-blue-smiling:"}},"authorDetails":{"displayName":"Me","isChatOwner":true,"isChatModerator":true}}
         \\]}
     ;
     const v = (http.Response{ .status = 200, .body = body }).json(arena.allocator());
     const list = http.items(v, &.{"items"});
-    const a = parseItem(list[0]).?;
+    const a = parseItem(arena.allocator(), list[0]).?;
     try std.testing.expectEqualStrings("hi all", a.text);
     try std.testing.expectEqualStrings("Ana", a.author);
-    const b = parseItem(list[1]).?;
+    const b = parseItem(arena.allocator(), list[1]).?;
     try std.testing.expectEqualStrings("$5.00", b.amount);
     try std.testing.expectEqualStrings("great", b.text);
-    try std.testing.expect(parseItem(list[2]) == null);
-    try std.testing.expectEqual(@as(?u32, 0xFFB000), parseItem(list[3]).?.color);
+    try std.testing.expect(parseItem(arena.allocator(), list[2]) == null);
+    const mine = parseItem(arena.allocator(), list[3]).?;
+    try std.testing.expectEqual(@as(?u32, 0xFFB000), mine.color);
+    try std.testing.expectEqual(@as(usize, 2), mine.badges.len);
+    try std.testing.expectEqualStrings(":face-blue-smiling:", mine.text[mine.emotes[0].start..mine.emotes[0].end]);
 }
 
 test "polls a fake YouTube until messages arrive" {

@@ -20,7 +20,8 @@ const names = [_][]const u8{
     "paintbrush",   "sparkles",   "layers",   "mic",       "wifi",     "check",      "square-stack",
     "clapperboard", "gauge",      "cast",     "smartphone", "folder-open",
     "twitch",       "youtube",    "log-in",   "log-out",   "key-round", "external-link", "download",
-    "send",         "plug",       "unplug",
+    "send",         "plug",       "unplug",   "video",     "sword",    "gem",        "star",
+    "badge-check",  "wrench",
 };
 
 const strokes = [_][]const u8{ "1.5", "2", "2.5" };

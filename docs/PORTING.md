@@ -48,10 +48,10 @@ Done means ported and tested; todo means not started.
 | `engine/segment.rs` (Vision background removal) | | todo |
 | `engine/enhanced.rs` (Twitch Enhanced Broadcasting) | | todo |
 | `oauth.rs` | `accounts/oauth.zig` | done: one renewal per token generation |
-| `twitch/api.rs` (device flow, Helix) | `accounts/twitch.zig`, `jobs.zig` | sign-in, stream key, title and category; emotes, badges, moderation commands and raids: todo |
-| `twitch/chat.rs` (IRC) | `chat/irc.zig` | read (anonymous or signed in), send, reconnect; emotes: todo |
+| `twitch/api.rs` (device flow, Helix) | `accounts/twitch.zig`, `jobs.zig` | sign-in, stream key, title and category, badge pictures; moderation commands and raids: todo |
+| `twitch/chat.rs` (IRC) | `chat/irc.zig` | read (anonymous or signed in), send, reconnect, emotes and badges (`chat/emotes.zig`, `pictures.zig`, `badges.zig`); animated emotes and 7TV/BTTV: todo |
 | `youtube/api.rs`, `pkce.rs` | `accounts/youtube.zig` | PKCE sign-in on 127.0.0.1, channel, stream key, live broadcast; viewer counts: todo |
-| `youtube/chat.rs` | `chat/youtube_chat.zig` | polling at YouTube's interval, Super Chats, send; quota budget and bans: todo |
+| `youtube/chat.rs` | `chat/youtube_chat.zig` | polling at YouTube's interval, Super Chats, YouTube's own emojis, author badges, send; quota budget and bans: todo |
 | `ui/accounts.rs`, `ui/chat.rs` | `ui/accounts_view.zig`, `ui/chat_view.zig`, `chat/hub.zig` | Settings → Accounts and the chat tab of the side panel |
 | `obs_import.rs` | `config/obs_import.zig`, `obs_files.zig` | scenes and sources with their placement, from OBS on Linux, Windows and macOS; profile, encoder, destinations and audio levels: todo |
 | `update.rs` | | todo (myzig's `updater` plugin) |
@@ -98,8 +98,8 @@ Limits:
    a GPU path per platform and the CPU renderer as the reference in tests.
 3. **Recording**: the MP4 muxer of `recorder.rs` is platform-free and can
    be ported and tested like `flv.zig`.
-4. **Twitch and YouTube, the rest**: emotes and badges in the chat,
-   moderation commands, viewer counts, YouTube's quota budget.
+4. **Twitch and YouTube, the rest**: moderation commands, viewer counts,
+   YouTube's quota budget, animated emotes.
 5. **Native Linux and Windows backends** in place of ffmpeg, one piece at a
    time behind the same interfaces: PipeWire's screencast portal and
    VA-API through `dlopen` on Linux; Windows.Graphics.Capture and Media
