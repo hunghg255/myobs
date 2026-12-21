@@ -46,6 +46,10 @@ pub const Pipeline = struct {
     frames: std.atomic.Value(u32) = .init(0),
     packets: std.atomic.Value(u32) = .init(0),
     compositor_thread: ?std.Thread = null,
+    /// The frame a transition leaves, and how it goes (under layers_mutex).
+    from: []u8 = &.{},
+    transition: t.TransitionSettings = .{ .kind = .cut },
+    transition_start_ns: i96 = 0,
     reader_thread: ?std.Thread = null,
 
     pub fn start(gpa: std.mem.Allocator, io: Io, cfg: t.Config, plan: Plan, opts: Options) !*Pipeline {
@@ -108,12 +112,20 @@ pub const Pipeline = struct {
         for (p.headers.items) |h| p.gpa.free(h.data);
         p.headers.deinit(p.gpa);
         p.gpa.free(p.frame);
+        p.gpa.free(p.from);
         p.gpa.destroy(p);
     }
 
     /// Composites `plan` from now on: captures of sources that stay are
     /// kept, new ones start, the others stop.
     pub fn setPlan(p: *Pipeline, plan: Plan) !void {
+        return p.setPlanWith(plan, .{ .kind = .cut });
+    }
+
+    /// `setPlan`, going from what is on screen to the new plan through
+    /// `transition` (a scene change).
+    pub fn setPlanWith(p: *Pipeline, plan: Plan, transition: t.TransitionSettings) !void {
+        if (transition.durationMs() > 0 and p.from.len == 0) p.from = try p.gpa.alloc(u8, p.frame.len);
         var next: std.ArrayList(*Capture) = .empty;
         defer next.deinit(p.gpa);
         var layers: std.ArrayList(comp.Layer) = .empty;
@@ -130,6 +142,11 @@ pub const Pipeline = struct {
             try layers.append(p.gpa, layer);
         }
         p.layers_mutex.lockUncancelable(p.io);
+        if (transition.durationMs() > 0) {
+            @memcpy(p.from, p.frame);
+            p.transition = transition;
+            p.transition_start_ns = Io.Clock.awake.now(p.io).nanoseconds;
+        }
         std.mem.swap(std.ArrayList(comp.Layer), &p.layers, &layers);
         std.mem.swap(std.ArrayList(*Capture), &p.captures, &next);
         p.layers_mutex.unlock(p.io);
@@ -198,6 +215,7 @@ pub const Pipeline = struct {
         while (!p.stop.load(.acquire)) : (n += 1) {
             p.layers_mutex.lockUncancelable(p.io);
             comp.compose(p.io, p.frame, p.width, p.height, p.layers.items);
+            p.applyTransition();
             p.layers_mutex.unlock(p.io);
             w.interface.writeAll(p.frame) catch return;
             w.interface.flush() catch return;
@@ -206,6 +224,29 @@ pub const Pipeline = struct {
             const due = t0.nanoseconds + @as(i96, @intCast(n + 1)) * frame_ns;
             const now = Io.Clock.awake.now(p.io).nanoseconds;
             if (due > now) Io.sleep(p.io, .fromNanoseconds(due - now), .awake) catch return;
+        }
+    }
+
+    /// Mixes the frame a transition leaves into the one just composited.
+    fn applyTransition(p: *Pipeline) void {
+        const ms = p.transition.durationMs();
+        if (ms == 0) return;
+        const elapsed = Io.Clock.awake.now(p.io).nanoseconds - p.transition_start_ns;
+        const total: i96 = @as(i96, ms) * std.time.ns_per_ms;
+        if (elapsed >= total) {
+            p.transition = .{ .kind = .cut };
+            return;
+        }
+        const w: u32 = @intCast(@divTrunc(elapsed * 255, total));
+        switch (p.transition.kind) {
+            .cut => {},
+            .fade => comp.crossfade(p.frame, p.from, w),
+            // The old scene to black in the first half, black to the new
+            // one in the second.
+            .fade_to_black => if (w < 128) {
+                @memcpy(p.frame, p.from);
+                comp.dim(p.frame, 255 - w * 2);
+            } else comp.dim(p.frame, (w - 128) * 2 + 1),
         }
     }
 

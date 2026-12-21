@@ -73,3 +73,35 @@ test "streams and records a scene through ffmpeg" {
     }
     try std.testing.expect(videos > 10);
 }
+
+test "text and countdowns are drawn by ffmpeg at the box's size" {
+    const gpa = std.testing.allocator;
+    const io = std.testing.io;
+    const exe = ffmpeg.exe(null);
+    if (!ffmpeg.available(gpa, io, exe)) return error.SkipZigTest;
+    const Capture = @import("capture.zig").Capture;
+    const kinds = [_]t.SourceKind{
+        .{ .text = .{ .text = "Hi: 100%", .size = 40 } },
+        .{ .countdown = .{ .duration_secs = 90, .style = .{ .size = 40, .prefix = "Start: " } } },
+    };
+    for (kinds) |kind| {
+        const cap = (try Capture.start(gpa, io, exe, 1, kind, 240, 60, 10, .{}, false)).?;
+        defer cap.destroy();
+        var waited: u32 = 0;
+        while (waited < 50) : (waited += 1) {
+            cap.slot.mutex.lockUncancelable(io);
+            const n = cap.slot.frames;
+            cap.slot.mutex.unlock(io);
+            if (n > 0) break;
+            try std.Io.sleep(io, .fromMilliseconds(100), .awake);
+        }
+        cap.slot.mutex.lockUncancelable(io);
+        defer cap.slot.mutex.unlock(io);
+        try std.testing.expect(cap.slot.frames > 0);
+        // Some pixels drawn, the rest clear.
+        var drawn: usize = 0;
+        var i: usize = 3;
+        while (i < cap.slot.pixels.len) : (i += 4) drawn += @intFromBool(cap.slot.pixels[i] > 0);
+        try std.testing.expect(drawn > 100 and drawn < 240 * 60 / 2);
+    }
+}

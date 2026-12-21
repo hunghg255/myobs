@@ -13,6 +13,8 @@ const DestState = @import("session.zig").DestState;
 const Run = struct {
     pipeline: ?*Pipeline = null,
     plan_hash: u64 = 0,
+    /// The scene on air: changing it runs the transition.
+    scene_id: u64 = 0,
 };
 
 pub const Live = struct {
@@ -43,7 +45,7 @@ pub const Live = struct {
         const plan = try Plan.build(l.gpa, cfg, scene, canvas);
         defer plan.deinit(l.gpa);
         const p = try Pipeline.start(l.gpa, l.io, Plan.settings(cfg, canvas), plan, .{ .ffmpeg = backend.ffmpeg_path, .fake = backend.fake_capture });
-        r.* = .{ .pipeline = p, .plan_hash = hashPlan(plan) };
+        r.* = .{ .pipeline = p, .plan_hash = hashPlan(plan), .scene_id = if (scene) |sc| sc.id else 0 };
         return p;
     }
 
@@ -100,8 +102,10 @@ pub const Live = struct {
             defer plan.deinit(l.gpa);
             const h = hashPlan(plan);
             if (h == r.plan_hash) continue;
-            p.setPlan(plan) catch continue;
+            const id = if (scene) |sc| sc.id else 0;
+            p.setPlanWith(plan, if (id != r.scene_id) cfg.transition else .{ .kind = .cut }) catch continue;
             r.plan_hash = h;
+            r.scene_id = id;
         }
     }
 

@@ -151,6 +151,21 @@ fn drawLayer(io: Io, dst: []u8, cw: u32, ch: u32, l: Layer) void {
     }
 }
 
+/// `dst` = `from` × (1 − w) + `dst` × w, with w in 0…255: a fade.
+pub fn crossfade(dst: []u8, from: []const u8, w: u32) void {
+    const k = @min(w, 255);
+    for (dst, from) |*d, f| d.* = @intCast(div255(@as(u32, f) * (255 - k) + @as(u32, d.*) * k));
+}
+
+/// `dst` × w, with w in 0…255, alpha kept: towards black.
+pub fn dim(dst: []u8, w: u32) void {
+    const k = @min(w, 255);
+    var i: usize = 0;
+    while (i < dst.len) : (i += 4) inline for (0..3) |c| {
+        dst[i + c] = @intCast(div255(@as(u32, dst[i + c]) * k));
+    };
+}
+
 fn pixel(cw: u32, x: i64, y: i64) usize {
     return (@as(usize, @intCast(y)) * cw + @as(usize, @intCast(x))) * 4;
 }
@@ -250,4 +265,12 @@ test "the fast paths give the reference's pixels" {
         @import("compositor_ref.zig").compose(io, &b, cw, ch, &layers);
         try testing.expectEqualSlices(u8, &b, &a);
     }
+}
+
+test "fades mix two frames and dim to black" {
+    var a = [_]u8{ 200, 100, 0, 255 };
+    crossfade(&a, &.{ 0, 100, 200, 255 }, 64);
+    try testing.expectEqualSlices(u8, &.{ 50, 100, 150, 255 }, &a);
+    dim(&a, 128);
+    try testing.expectEqualSlices(u8, &.{ 25, 50, 75, 255 }, &a);
 }

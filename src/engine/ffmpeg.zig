@@ -52,7 +52,7 @@ pub const Args = struct {
 
 /// What a capture reads, when ffmpeg can read it on `os`; null when not.
 /// `fake` replaces live devices with ffmpeg's test pattern (selftests).
-pub fn sourceInput(a: *Args, os: Os, kind: t.SourceKind, fps: u32, fake: bool) !bool {
+pub fn sourceInput(a: *Args, os: Os, kind: t.SourceKind, w: u32, h: u32, fps: u32, fake: bool) !bool {
     const live = switch (kind) {
         .display, .window, .camera => true,
         else => false,
@@ -81,18 +81,18 @@ pub fn sourceInput(a: *Args, os: Os, kind: t.SourceKind, fps: u32, fake: bool) !
             },
             .other => return false,
         },
-        .window => |w| switch (os) {
+        .window => |win| switch (os) {
             .windows => {
-                if (w.title.len == 0) return false;
+                if (win.title.len == 0) return false;
                 try a.add(&.{ "-f", "gdigrab", "-framerate" });
                 try a.fmt("{d}", .{fps});
                 try a.add(&.{"-i"});
-                try a.fmt("title={s}", .{w.title});
+                try a.fmt("title={s}", .{win.title});
             },
             .linux => {
-                if (w.window_id == 0) return false;
+                if (win.window_id == 0) return false;
                 try a.add(&.{ "-f", "x11grab", "-window_id" });
-                try a.fmt("0x{x}", .{w.window_id});
+                try a.fmt("0x{x}", .{win.window_id});
                 try a.add(&.{"-framerate"});
                 try a.fmt("{d}", .{fps});
                 try a.add(&.{ "-i", x11_display });
@@ -120,8 +120,29 @@ pub fn sourceInput(a: *Args, os: Os, kind: t.SourceKind, fps: u32, fake: bool) !
         },
         .text => |tx| {
             try a.add(&.{ "-f", "lavfi", "-i" });
-            try a.fmt("color=c=black@0.0:s=16x16,format=rgba,drawtext=text='{s}':fontsize={d}:fontcolor=0x{x:0>6}{s}", .{
-                try escapeDrawtext(a.arena, tx.text), @as(u32, @intFromFloat(@max(tx.size, 4))), tx.rgb, fontFile(os),
+            try a.fmt("color=c=black@0.0:s={d}x{d},format=rgba,drawtext=expansion=none:text='{s}':fontsize={d}:fontcolor=0x{x:0>6}{s}", .{
+                w, h, try escapeDrawtext(a.arena, tx.text, false), @as(u32, @intFromFloat(@max(tx.size, 4))), tx.rgb, fontFile(os),
+            });
+        },
+        .countdown => |cd| {
+            // mm:ss of what is left, counted by ffmpeg from the start of
+            // the capture; the end text once it reaches zero.
+            const st = cd.style;
+            const d = cd.duration_secs;
+            const size: u32 = @intFromFloat(@max(st.size, 4));
+            const box = if (st.background) ":box=1:boxcolor=black@0.55:boxborderw=12" else "";
+            // `-re`: one frame per frame time, or the clock runs fast.
+            try a.add(&.{ "-re", "-f", "lavfi", "-i" });
+            try a.fmt("color=c=black@0.0:s={d}x{d}:r={d},format=rgba," ++
+                "drawtext=text='{s}%{{eif\\:trunc(max(0\\,{d}-t)/60)\\:d\\:2}}\\:%{{eif\\:mod(trunc(max(0\\,{d}-t))\\,60)\\:d\\:2}}'" ++
+                ":fontsize={d}:fontcolor=0x{x:0>6}{s}{s}:enable='lt(t\\,{d})'" ++
+                ",drawtext=text='{s}':fontsize={d}:fontcolor=0x{x:0>6}{s}{s}:enable='gte(t\\,{d})'", .{
+                w,                                            h,      fps,
+                try escapeDrawtext(a.arena, st.prefix, true), d,      d,
+                size,                                         st.rgb, box,
+                fontFile(os),                                 d,      try escapeDrawtext(a.arena, if (st.end_text.len > 0) st.end_text else "00:00", true),
+                size,                                         st.rgb, box,
+                fontFile(os),                                 d,
             });
         },
         else => return false,
@@ -133,12 +154,15 @@ fn fontFile(os: Os) []const u8 {
     return if (os == .windows) ":fontfile='C\\:/Windows/Fonts/segoeui.ttf'" else "";
 }
 
-/// Text for drawtext, between single quotes in a filter graph.
-pub fn escapeDrawtext(arena: std.mem.Allocator, s: []const u8) ![]const u8 {
+/// Text for drawtext, between single quotes in a filter graph. With
+/// `expansion=none` a `%` is plain; where `%{...}` expands (countdowns) it
+/// becomes a full-width ％, as ffmpeg has no escape for it there.
+pub fn escapeDrawtext(arena: std.mem.Allocator, s: []const u8, expands: bool) ![]const u8 {
     var out: std.ArrayList(u8) = .empty;
     for (s) |ch| switch (ch) {
         '\'' => try out.appendSlice(arena, "\u{2019}"),
-        '\\', ':', '%', ',', ';', '[', ']', '=' => {
+        '%' => if (expands) try out.appendSlice(arena, "\u{FF05}") else try out.append(arena, '%'),
+        '\\', ':', ',', ';', '[', ']', '=' => {
             try out.append(arena, '\\');
             try out.append(arena, ch);
         },
@@ -152,13 +176,13 @@ pub fn escapeDrawtext(arena: std.mem.Allocator, s: []const u8) ![]const u8 {
 /// drawn once (a still), as images are.
 pub fn captureArgs(a: *Args, os: Os, path: []const u8, kind: t.SourceKind, w: u32, h: u32, fps: u32, crop: t.Crop, fake: bool) !bool {
     try a.add(&.{ path, "-hide_banner", "-loglevel", "error", "-nostdin" });
-    if (!try sourceInput(a, os, kind, fps, fake)) return false;
+    if (!try sourceInput(a, os, kind, w, h, fps, fake)) return false;
     const still = kind == .image or kind == .text;
-    try a.add(&.{"-vf"});
-    if (kind == .text) {
-        // The canvas grows to the text: pad then crop to the box.
-        try a.fmt("pad={d}:{d}:0:0:color=black@0.0,crop={d}:{d}:0:0", .{ @max(w, 16), @max(h, 16), w, h });
+    if (kind == .text or kind == .countdown) {
+        // Drawn at the box's size already.
+        if (kind == .countdown) try a.add(&.{ "-vf", try std.fmt.allocPrint(a.arena, "fps={d}", .{fps}) });
     } else {
+        try a.add(&.{"-vf"});
         const cl: u32 = @intFromFloat(@max(crop.left, 0));
         const ct: u32 = @intFromFloat(@max(crop.top, 0));
         const cr: u32 = @intFromFloat(@max(crop.right, 0));
@@ -310,5 +334,5 @@ test "the encoder mixes audio and picks the encoder" {
 test "drawtext escaping" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    try testing.expectEqualStrings("a\\:b\\,c’d", try escapeDrawtext(arena.allocator(), "a:b,c'd"));
+    try testing.expectEqualStrings("a\\:b\\,c’d", try escapeDrawtext(arena.allocator(), "a:b,c'd", false));
 }
